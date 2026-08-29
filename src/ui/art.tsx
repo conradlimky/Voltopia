@@ -1009,6 +1009,41 @@ const icon_restart = (
   </g>
 );
 
+const icon_location = (
+  <g>
+    <path d="M32 6c11 0 20 9 20 20 0 14-20 32-20 32S12 40 12 26c0-11 9-20 20-20Z" fill="#e88a5d" {...out()} />
+    <circle cx={32} cy={26} r={9} fill="#fffdf6" {...out()} />
+    <circle cx={32} cy={26} r={3.4} fill={INK} />
+  </g>
+);
+
+/* Stylised, non-infringing nods to the services (not their real logos). */
+const logo_strava = (
+  <g>
+    <rect x={10} y={10} width={44} height={44} rx={12} fill="#e0703a" {...out()} />
+    <path d="M30 16l-9 18h6l3-7 3 7h6Z" fill="#fffdf6" stroke="none" />
+    <path d="M35 34l-4 8-4-8h-5l9 16 9-16Z" fill="#fbd4bc" stroke="none" />
+  </g>
+);
+
+const logo_runna = (
+  <g>
+    <rect x={10} y={10} width={44} height={44} rx={12} fill="#2f2b4a" {...out()} />
+    <circle cx={38} cy={22} r={4} fill="#b6f04e" />
+    <path d="M22 46c4-8 8-10 12-8s6-2 8-8" fill="none" stroke="#b6f04e" strokeWidth={4} strokeLinecap="round" />
+    <path d="M26 34l6 4-3 8" stroke="#fffdf6" strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+  </g>
+);
+
+const logo_anywheel = (
+  <g>
+    <rect x={10} y={10} width={44} height={44} rx={12} fill="#2e9d5b" {...out()} />
+    <circle cx={22} cy={38} r={8} fill="none" stroke="#fffdf6" strokeWidth={3} />
+    <circle cx={42} cy={38} r={8} fill="none" stroke="#fffdf6" strokeWidth={3} />
+    <path d="M22 38l8-12h9l5 12M30 26l5 12" fill="none" stroke="#fffdf6" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+  </g>
+);
+
 const icon_dev = (
   <g>
     <ellipse cx={32} cy={36} rx={14} ry={16} fill="#c4453e" {...out()} />
@@ -1126,6 +1161,10 @@ export const SPRITES: Record<string, JSX.Element> = {
   icon_dev,
   icon_restart,
   icon_seedpack,
+  icon_location,
+  logo_strava,
+  logo_runna,
+  logo_anywheel,
   watering_can,
   munchkin_cat,
 };

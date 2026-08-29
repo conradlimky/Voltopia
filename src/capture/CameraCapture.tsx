@@ -17,10 +17,12 @@ import { hasOcrRule, ocrHint, runOcr } from './ocr';
 import { correlation, dHash, toGrey } from './verification';
 
 export interface CaptureResult {
-  hash: string;
+  hash?: string;
   paired?: boolean;
   /** True when on-device OCR read the required value from the frame. */
   ocrVerified?: boolean;
+  /** OCR couldn't verify — the player chose to submit as Declared (tier 1). */
+  declaredFallback?: boolean;
 }
 
 interface Frame {
@@ -151,14 +153,22 @@ export function CameraCapture({
           runOcr(ocrMissionId, box).then((res) => {
             setReading(false);
             if (res.ran && res.passed) {
+              // Read a valid number → this is the verified photo tier.
               setOcrMsg('read');
               setTimeout(() => onDone({ hash: frame.hash, ocrVerified: true }), 800);
             } else if (res.ran) {
-              // OCR ran but the value didn't pass — let the player retry or accept.
-              setOcrMsg(res.value !== null ? `Read "${res.value}" — not valid. Reframe or accept as photo.` : 'Could not read it. Reframe or accept as photo.');
+              // OCR ran but the number wasn't valid/found. Do NOT accept as a
+              // verified photo — the whole point is the number must be there.
+              // Let them reframe, or fall back to Declared (tier 1).
+              setOcrMsg(
+                res.value !== null
+                  ? `Read "${res.value}" — that doesn't meet the mission. Line the number up and try again.`
+                  : 'No number in the box. Line up the reading and try again.',
+              );
             } else {
-              // OCR unavailable — accept as a plain photo (evidence never gates).
-              onDone({ hash: frame.hash });
+              // OCR genuinely unavailable (engine failed to load). Don't silently
+              // pass — say so and let them submit as Declared instead.
+              setOcrMsg('unavailable');
             }
           });
           return;
@@ -257,8 +267,14 @@ export function CameraCapture({
             {ocrOn && !ocrMsg && (
               <p className="mt-2 text-xs opacity-70">{ocrHint(ocrMissionId!) ?? 'Frame the number in the box.'}</p>
             )}
-            {ocrMsg && ocrMsg !== 'read' && (
+            {ocrMsg && ocrMsg !== 'read' && ocrMsg !== 'unavailable' && (
               <p className="text-terra mt-2 text-xs font-semibold">{ocrMsg}</p>
+            )}
+            {ocrMsg === 'unavailable' && (
+              <p className="text-terra mt-2 text-xs font-semibold">
+                The on-device scanner couldn't start. You can submit as Declared instead — it just pays
+                less.
+              </p>
             )}
             <button
               className="bg-pond mt-3 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-bold text-white shadow hover:brightness-105 disabled:opacity-50"
@@ -266,17 +282,15 @@ export function CameraCapture({
               disabled={reading || ocrMsg === 'read'}
             >
               <Sprite id="icon_camera" size={20} />
-              {mode === 'paired' && first ? 'Second shot' : ocrOn ? 'Scan number' : 'Capture'}
+              {mode === 'paired' && first ? 'Second shot' : ocrOn ? (ocrMsg ? 'Scan again' : 'Scan number') : 'Capture'}
             </button>
+            {/* OCR-gated: no silent photo accept. Only a Declared (tier-1) fallback. */}
             {ocrOn && ocrMsg && ocrMsg !== 'read' && (
               <button
                 className="mt-2 w-full rounded-xl bg-stone-100 px-4 py-2 text-sm font-bold ring-1 ring-stone-200 hover:bg-stone-200"
-                onClick={() => {
-                  const frame = grabFrame();
-                  if (frame) onDone({ hash: frame.hash });
-                }}
+                onClick={() => onDone({ declaredFallback: true })}
               >
-                Accept as a photo instead
+                Can't scan — submit as Declared (½ reward)
               </button>
             )}
           </>

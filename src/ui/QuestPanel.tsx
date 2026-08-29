@@ -21,6 +21,7 @@ import { ShowerTimer } from './ShowerTimer';
 import { dayOf, periodOf } from '../engine/clock';
 import { isDoneThisPeriod } from '../engine/quests';
 import { CameraCapture } from '../capture/CameraCapture';
+import { TransportConnect } from './TransportConnect';
 import { useStore } from '../state/store';
 import { Sprite } from './art';
 import { Coin } from './GardenScene';
@@ -36,6 +37,7 @@ export function QuestPanel() {
   const completeDaily_ = useStore((s) => s.completeDaily_);
   const submitLabel_ = useStore((s) => s.submitLabel_);
   const [capture, setCapture] = useState<CaptureTask | null>(null);
+  const [connectOpen, setConnectOpen] = useState(false);
 
   const today = dayOf(now);
   const doneCount = DAILY_QUESTS.filter((q) => !q.auto && game.quests.dailies[q.id]?.day === today).length;
@@ -76,6 +78,15 @@ export function QuestPanel() {
                     </div>
                   ) : q.auto ? (
                     <p className="mt-1 text-[11px] opacity-60">Completes itself when you show up. That's the point.</p>
+                  ) : q.connect ? (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      <TierBtn onClick={() => completeDaily_(q.id, 1)}>
+                        Declared · <Coin n={Math.round(base * EVIDENCE_MULTIPLIER[1])} />
+                      </TierBtn>
+                      <TierBtn tone="gold" onClick={() => setConnectOpen(true)}>
+                        <Sprite id="icon_location" size={14} /> Connect tracker · <Coin n={Math.round(base * EVIDENCE_MULTIPLIER[3])} />
+                      </TierBtn>
+                    </div>
                   ) : (
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       <TierBtn onClick={() => completeDaily_(q.id, 1)}>
@@ -164,6 +175,16 @@ export function QuestPanel() {
         })}
       </div>
 
+      {connectOpen && (
+        <TransportConnect
+          onVerified={() => {
+            setConnectOpen(false);
+            completeDaily_('green_transport', 3);
+          }}
+          onClose={() => setConnectOpen(false)}
+        />
+      )}
+
       {capture && (
         <CameraCapture
           mode={capture.kind === 'daily' && capture.tier === 3 ? 'paired' : 'single'}
@@ -172,8 +193,15 @@ export function QuestPanel() {
           onDone={(result) => {
             setCapture(null);
             if (!result) return;
-            if (capture.kind === 'daily') completeDaily_(capture.questId, capture.tier, result.hash);
-            else submitLabel_(capture.questId, result.hash);
+            if (capture.kind === 'daily') {
+              // OCR-gated photo that couldn't verify → drop to Declared (tier 1).
+              const tier = result.declaredFallback ? 1 : capture.tier;
+              completeDaily_(capture.questId, tier, result.hash);
+            } else {
+              // Label benchmarks: only accept a verified scan (no fallback here).
+              if (result.declaredFallback || !result.hash) return;
+              submitLabel_(capture.questId, result.hash);
+            }
           }}
         />
       )}

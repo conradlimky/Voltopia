@@ -191,7 +191,7 @@ export function GardenScene() {
                 <circle cx={def.x} cy={def.y - 10} r={22} fill="rgba(87,66,46,0.10)" />
               )}
               {occ?.kind === 'plant' && <PlantSprite plant={occ.item} def={def} now={now} />}
-              {occ?.kind === 'object' && <SceneSprite id={occ.item.speciesId} x={def.x} y={def.y + 14} size={100} />}
+              {occ?.kind === 'object' && <SceneSprite id={occ.item.speciesId} x={def.x} y={def.y + 16} size={132} />}
               {pour?.slotId === def.id && <PourFx def={def} cost={pour.cost} key={pour.key} />}
             </g>
           );
@@ -208,7 +208,7 @@ export function GardenScene() {
           <circle cx={300} cy={352} r={52} fill="transparent" />
           <ellipse cx={300} cy={388} rx={34} ry={9} fill="rgba(87,66,46,0.14)" />
           <g className="anim-bob" style={{ animationDuration: '3.6s' }}>
-            <SceneSprite id="munchkin_cat" x={300} y={386} size={84} />
+            <SceneSprite id="munchkin_cat" x={300} y={388} size={112} />
           </g>
         </g>
 
@@ -230,7 +230,7 @@ export function GardenScene() {
                 <circle cx={anchor.x} cy={anchor.y - 40} r={70} fill="transparent" />
                 <ellipse cx={anchor.x} cy={anchor.y + 12} rx={40} ry={12} fill="rgba(87,66,46,0.14)" />
                 <g className="anim-bob">
-                  <SceneSprite id={c.id} x={anchor.x} y={anchor.y + 10} size={110} className={c.rarity === 'legendary' ? 'anim-glow' : undefined} />
+                  <SceneSprite id={c.id} x={anchor.x} y={anchor.y + 12} size={144} className={c.rarity === 'legendary' ? 'anim-glow' : undefined} />
                   {!v.recordedThisVisit && (
                     <g className="anim-twinkle">
                       <circle cx={anchor.x + 48} cy={anchor.y - 96} r={16} fill="#e2b13c" stroke="#57422e" strokeWidth={3} />
@@ -275,7 +275,7 @@ function PlantSprite({ plant, def, now }: { plant: PlantInstance; def: SlotDef; 
   const thirsty = isThirsty(plant, now);
   const needsWater = dormant || thirsty || growthWaterReady(plant, now) || plant.stage === 'seed';
   const artId = plant.stage === 'mature' || plant.stage === 'growing' ? plant.speciesId : STAGE_ART[plant.stage];
-  const size = { seed: 52, sprout: 64, growing: 78, mature: 102 }[plant.stage];
+  const size = { seed: 64, sprout: 82, growing: 104, mature: 134 }[plant.stage];
   return (
     <g>
       <g className={dormant ? undefined : 'anim-sway'}>
@@ -483,12 +483,42 @@ function Backdrop({ night }: { night: boolean }) {
         <ellipse cx={545} cy={1010} rx={44} ry={16} />
       </g>
 
-      {/* decorative bush, bottom-left */}
-      <g stroke="#4a5230" strokeWidth={4} fill={night ? '#3f5a40' : '#6ba05c'}>
-        <circle cx={70} cy={1520} r={64} />
-        <circle cx={170} cy={1548} r={54} />
+      {/* leafy corner bush with morning-glory blooms, bottom-left */}
+      <g>
+        <ellipse cx={110} cy={1576} rx={130} ry={26} fill="rgba(60,55,30,0.14)" />
+        {/* base foliage — layered rounded clumps, ink-outlined */}
+        <g stroke="#3c4a28" strokeWidth={4} strokeLinejoin="round">
+          <path
+            d="M-10 1560 C-24 1500 20 1466 58 1486 C70 1452 132 1452 146 1490 C188 1470 232 1506 214 1552 C224 1572 190 1588 150 1584 L20 1584 C-6 1586 -14 1574 -10 1560 Z"
+            fill={night ? '#3f5a40' : '#5e9350'}
+          />
+        </g>
+        {/* lighter top highlights (no outline) */}
+        <g fill={night ? '#4c6e50' : '#79b366'} stroke="none">
+          <ellipse cx={44} cy={1500} rx={30} ry={20} />
+          <ellipse cx={104} cy={1486} rx={34} ry={22} />
+          <ellipse cx={168} cy={1508} rx={26} ry={17} />
+        </g>
+        <g fill={night ? '#5a7e5c' : '#8fc47a'} stroke="none" opacity={0.8}>
+          <ellipse cx={72} cy={1492} rx={16} ry={10} />
+          <ellipse cx={138} cy={1498} rx={14} ry={9} />
+        </g>
+        {/* trailing morning-glory vine + blooms climbing the fence corner */}
+        <path d="M150 1490 C176 1452 168 1408 150 1372" fill="none" stroke="#3f6a38" strokeWidth={4} strokeLinecap="round" />
+        {[
+          [150, 1372, 15],
+          [166, 1424, 15],
+          [40, 1512, 15],
+        ].map(([x, y, r], i) => (
+          <g key={i} transform={`translate(${x} ${y})`}>
+            <circle r={r} fill={i === 2 ? '#8f6fd0' : '#7f9edb'} stroke="#57422e" strokeWidth={3} />
+            <circle r={5} fill="#fbf7ea" stroke="none" />
+            <path d="M0 0l0 -6M0 0l5 3M0 0l-5 3" stroke="#e2b13c" strokeWidth={1.6} />
+          </g>
+        ))}
+        {/* two leaves on the vine */}
+        <path d="M158 1450c-9-3-12-11-8-18 8 1 13 8 8 18Z" fill={night ? '#3f5a40' : '#5e9350'} stroke="#3c4a28" strokeWidth={2.4} />
       </g>
-      <circle cx={112} cy={1500} r={12} fill="#7f9edb" stroke="#57422e" strokeWidth={2.6} opacity={night ? 1 : 0.85} />
     </g>
   );
 }

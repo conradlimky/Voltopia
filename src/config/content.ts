@@ -195,14 +195,32 @@ export interface DailyQuestDef {
   /** Which evidence tiers this quest supports (tier 4 = peer, P1). */
   tiers: EvidenceTier[];
   auto?: boolean; // daily_login completes itself
+  /** Verified by connecting a tracker / GPS instead of a photo. */
+  connect?: boolean;
 }
 
 export const DAILY_QUESTS: DailyQuestDef[] = [
   { id: 'aircon_25', name: 'Aircon at 25°C or higher', guideline: 'National save-energy campaign', icon: 'icon_aircon', tiers: [1, 2, 3] },
   { id: 'fans_not_aircon', name: 'Fans instead of aircon today', guideline: 'National save-energy campaign', icon: 'icon_fan', tiers: [1, 2] },
   { id: 'sockets_off', name: 'Switched off sockets before leaving', guideline: 'Standby load — save-energy campaign', icon: 'icon_plug', tiers: [1, 2] },
-  { id: 'green_transport', name: 'Walked, cycled or took public transport', guideline: 'Green Plan 2030 walk-cycle-ride', icon: 'icon_bike', tiers: [1, 2] },
+  { id: 'green_transport', name: 'Walked, cycled or took public transport', guideline: 'Green Plan 2030 walk-cycle-ride', icon: 'icon_bike', tiers: [1, 3], connect: true },
   { id: 'daily_login', name: 'Daily visit', guideline: '—', icon: 'icon_leaf', tiers: [1], auto: true },
+];
+
+/** Trackers the green-transport mission can connect to (P1: mocked OAuth). */
+export interface TrackerDef {
+  id: 'strava' | 'runna' | 'anywheel' | 'gps';
+  name: string;
+  art: string;
+  blurb: string;
+  /** GPS is a real on-device signal; the rest are mocked service links. */
+  real?: boolean;
+}
+export const TRACKERS: TrackerDef[] = [
+  { id: 'gps', name: 'Phone location', art: 'icon_location', blurb: 'Confirm you were out and moving — on-device, nothing stored.', real: true },
+  { id: 'strava', name: 'Strava', art: 'logo_strava', blurb: 'Link your ride or run.' },
+  { id: 'runna', name: 'Runna', art: 'logo_runna', blurb: 'Sync today’s run.' },
+  { id: 'anywheel', name: 'Anywheel', art: 'logo_anywheel', blurb: 'Import a bike-share trip.' },
 ];
 
 export interface BenchmarkQuestDef {

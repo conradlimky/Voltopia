@@ -36,11 +36,17 @@
   charge ring + the seed's grow animation only. growMagicSeed pays FORM_LOOT
   for the settled form (tree/huge pay multiple rewards). The charge loop uses
   setInterval, NOT rAF (rAF pauses in hidden tabs). The four traders are gone.
-- OCR mission verification is Tesseract.js, fully on-device, self-hosted from
-  /public/tess (worker + wasm + eng model — do not delete). Rules live in
-  balance.ts OCR_RULES; it UPGRADES a photo to auto-verified and never gates
-  (falls back to declared photo). tesseract.js is dynamically imported so a
-  load failure can't block boot.
+- OCR mission verification is Tesseract.js, self-hosted from /public/tess —
+  this MUST include the tesseract-core-*.wasm BINARIES, not just the *.wasm.js
+  loaders (missing binaries = OCR silently fails to init). Rules in balance.ts
+  OCR_RULES. OCR GATES the photo tier: aircon/label photos only verify when
+  the number reads valid; on a miss, or if the scanner can't start, there is
+  NO silent photo accept — only an explicit Declared (tier-1) fallback.
+  tesseract.js is dynamically imported so a load failure can't block boot.
+- The walk/cycle/transport mission uses TransportConnect (no photo): Phone
+  location (REAL navigator.geolocation — permission + fix) plus mocked
+  Strava/Runna/Anywheel links. A successful connect completes it at the paired
+  tier (tier 3 → rare magic seed). Real service OAuth is a P1 backend.
 - The 5-minute shower is a live game-time timer (src/ui/ShowerTimer.tsx): a
   bird bath drains as a kingfisher swims; finishing grants a rare magic seed.
   The timer IS the intervention, not a gate. Dev ×100 makes it demo-able.
