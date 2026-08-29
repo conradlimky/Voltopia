@@ -17,6 +17,7 @@
  */
 import type { Worker } from 'tesseract.js';
 import { OCR, OCR_LANG, OCR_RULES, OCR_SEVEN_SEGMENT, type OcrRule } from '../config/balance';
+import { decodeSevenSegment, type SegMask } from './sevenSeg';
 
 const workers = new Map<string, Promise<Worker>>();
 
@@ -89,11 +90,11 @@ function otsu(hist: number[], total: number): number {
 }
 
 /**
- * Binarise a canvas: greyscale → Otsu threshold → make the DIGITS black on a
- * white ground (auto-detecting polarity), then dilate the black strokes a
- * little to bridge seven-segment gaps. Returns a new canvas Tesseract likes.
+ * Binarise a canvas into an ink mask: greyscale → Otsu threshold → mark the
+ * DIGIT ink as 1 (auto-detecting polarity, so it works for dark-on-light AND a
+ * lit display on a dark ground). No dilation — callers add it if they want.
  */
-function preprocess(src: HTMLCanvasElement, sevenSegment: boolean): HTMLCanvasElement {
+export function canvasToMask(src: HTMLCanvasElement): SegMask {
   const w = src.width;
   const h = src.height;
   const sctx = src.getContext('2d')!;
@@ -113,17 +114,22 @@ function preprocess(src: HTMLCanvasElement, sevenSegment: boolean): HTMLCanvasEl
   for (let i = 0; i < w * h; i++) if (grey[i] < th) darkCount++;
   const inkIsDark = darkCount < w * h * 0.5; // ink is usually the minority
 
-  // bin[i] = 1 where the DIGIT ink is.
   const bin = new Uint8Array(w * h);
   for (let i = 0; i < w * h; i++) {
     const below = grey[i] < th;
     bin[i] = (inkIsDark ? below : !below) ? 1 : 0;
   }
+  return { data: bin, w, h };
+}
 
-  // Light dilation solidifies thin printed strokes. Seven-segment digits are
-  // NOT dilated: the ssd_int model is trained on genuinely gapped displays, so
-  // bridging the gaps warps the shapes (a 3 starts to look like an 8/9) and
-  // causes false positives. Keep their natural gaps intact.
+/**
+ * Build a clean black-on-white canvas Tesseract likes. Light dilation
+ * solidifies thin printed strokes; seven-segment digits are NOT dilated (that
+ * warps the shapes) — but seven-segment missions read via the decoder first
+ * anyway, so this is only their fallback.
+ */
+function preprocess(src: HTMLCanvasElement, sevenSegment: boolean): HTMLCanvasElement {
+  const { data: bin, w, h } = canvasToMask(src);
   const passes = sevenSegment ? 0 : 1;
   let cur = bin;
   for (let p = 0; p < passes; p++) {
@@ -170,6 +176,19 @@ export async function runOcr(missionId: string, canvas: HTMLCanvasElement): Prom
   const rule: OcrRule | null | undefined = OCR_RULES[missionId];
   if (!rule) return { ran: false, passed: false, text: '', value: null };
   try {
+    // Seven-segment displays (aircon remotes) read through the deterministic
+    // decoder first — Tesseract is unreliable on photographed digital digits.
+    if (OCR_SEVEN_SEGMENT[missionId]) {
+      const dec = decodeSevenSegment(canvasToMask(canvas));
+      if (dec.confident && dec.digits) {
+        const value = parseFloat(dec.digits);
+        if (Number.isFinite(value)) {
+          return { ran: true, passed: rule.ok(value), text: dec.digits, value, confidence: 100, hint: rule.hint };
+        }
+      }
+      // Not a confident seven-segment read — fall through to Tesseract.
+    }
+
     const lang = OCR_LANG[missionId] ?? 'eng';
     const worker = await getWorker(lang);
     const prepped = preprocess(canvas, !!OCR_SEVEN_SEGMENT[missionId]);
@@ -201,18 +220,53 @@ export async function runOcr(missionId: string, canvas: HTMLCanvasElement): Prom
  */
 export async function ocrSelfTest(text = '25', sevenSegment = false): Promise<OcrResult & { drew: string }> {
   const c = document.createElement('canvas');
-  c.width = 320;
-  c.height = 160;
+  c.width = 360;
+  c.height = 180;
   const ctx = c.getContext('2d')!;
-  ctx.fillStyle = '#fff';
+  ctx.fillStyle = sevenSegment ? '#111' : '#fff';
   ctx.fillRect(0, 0, c.width, c.height);
-  ctx.fillStyle = '#111';
-  ctx.font = sevenSegment ? 'bold 110px "DSEG7 Classic", monospace' : 'bold 110px Arial, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, c.width / 2, c.height / 2);
+  if (sevenSegment) {
+    drawSevenSegment(ctx, text, c.width, c.height);
+  } else {
+    ctx.fillStyle = '#111';
+    ctx.font = 'bold 120px Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, c.width / 2, c.height / 2);
+  }
   const res = await runOcr('aircon_25', c);
   return { ...res, drew: text };
+}
+
+/** Draw a number as lit seven-segment bars (for the self-test). */
+function drawSevenSegment(ctx: CanvasRenderingContext2D, num: string, W: number, H: number) {
+  const SEG: Record<string, number[]> = {
+    '0': [1, 1, 1, 1, 1, 1, 0], '1': [0, 1, 1, 0, 0, 0, 0], '2': [1, 1, 0, 1, 1, 0, 1],
+    '3': [1, 1, 1, 1, 0, 0, 1], '4': [0, 1, 1, 0, 0, 1, 1], '5': [1, 0, 1, 1, 0, 1, 1],
+    '6': [1, 0, 1, 1, 1, 1, 1], '7': [1, 1, 1, 0, 0, 0, 0], '8': [1, 1, 1, 1, 1, 1, 1],
+    '9': [1, 1, 1, 1, 0, 1, 1],
+  };
+  const dh = H * 0.66;
+  const dw = dh * 0.56;
+  const t = dh * 0.13;
+  const gap = dw * 0.5;
+  const totalW = num.length * dw + (num.length - 1) * gap;
+  const ox0 = (W - totalW) / 2;
+  const oy = (H - dh) / 2;
+  ctx.fillStyle = '#25e0c0'; // lit segment colour
+  const bar = (x0: number, y0: number, x1: number, y1: number) => ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+  for (let i = 0; i < num.length; i++) {
+    const ox = ox0 + i * (dw + gap);
+    const mid = oy + dh / 2;
+    const [a, b, c, d, e, f, g] = SEG[num[i]] ?? [0, 0, 0, 0, 0, 0, 0];
+    if (a) bar(ox + t, oy, ox + dw - t, oy + t);
+    if (b) bar(ox + dw - t, oy + t, ox + dw, mid);
+    if (c) bar(ox + dw - t, mid, ox + dw, oy + dh - t);
+    if (d) bar(ox + t, oy + dh - t, ox + dw - t, oy + dh);
+    if (e) bar(ox, mid, ox + t, oy + dh - t);
+    if (f) bar(ox, oy + t, ox + t, mid);
+    if (g) bar(ox + t, mid - t / 2, ox + dw - t, mid + t / 2);
+  }
 }
 
 export async function disposeOcr() {
