@@ -64,10 +64,11 @@ export function HUD() {
       <div className="absolute top-14 right-3 left-3 z-20 flex items-start justify-between">
         <div className="flex flex-col gap-1.5">
           <button
-            className={`ds-pill flex items-center gap-1.5 py-1.5 pr-4 pl-2 text-sm shadow-md ${menuOpen ? 'bg-sun/50' : 'bg-paper hover:bg-cream'}`}
+            className={`flex h-12 w-12 items-center justify-center rounded-full border-2 border-ink shadow-md transition-transform ${menuOpen ? 'bg-sun/60 rotate-12' : 'bg-paper hover:bg-cream'}`}
             onClick={() => setMenuOpen((v) => !v)}
+            aria-label="Tabs"
           >
-            <Sprite id="icon_tree_menu" size={22} /> Tabs{menuOpen ? ' ✕' : ''}
+            <Sprite id="icon_tree_menu" size={30} />
           </button>
           {menuOpen && (
             <div className="anim-pop flex flex-col items-start gap-1.5">

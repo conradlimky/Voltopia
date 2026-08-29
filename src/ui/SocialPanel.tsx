@@ -174,7 +174,7 @@ function MeTab() {
       <Hero
         avatar={game.profile.avatar}
         name={game.profile.name}
-        sub={recorded.length > 0 ? `& ${CREATURE_BY_ID[game.profile.avatar]?.name ?? 'the garden'}` : 'new gardener'}
+        sub={`& ${CREATURE_BY_ID[game.profile.avatar]?.name ?? 'Munchkin the cat'}`}
         pct={completion.pct}
         barLabel={`${completion.recorded} / ${completion.total}`}
       />
@@ -213,13 +213,26 @@ function MeTab() {
         </button>
       </div>
 
-      <SectionTitle>Avatar & showcase — creatures you've recorded</SectionTitle>
+      <SectionTitle>Avatar & showcase</SectionTitle>
+      <div className="flex flex-wrap gap-2">
+        {/* Munchkin is always available — the first companion */}
+        <div className={`ds-card flex flex-col items-center gap-1 p-2 ${game.profile.avatar === 'munchkin_cat' ? 'bg-sun/25' : ''}`}>
+          <Sprite id="munchkin_cat" size={40} />
+          <span className="text-[8px] font-bold tracking-wide uppercase opacity-50">companion</span>
+          <button
+            className={`rounded-full px-1.5 py-0.5 text-[9px] font-bold ${game.profile.avatar === 'munchkin_cat' ? 'bg-terra text-white' : 'bg-cream hover:bg-wall'}`}
+            onClick={() => setProfile({ avatar: 'munchkin_cat' })}
+          >
+            avatar
+          </button>
+        </div>
+      </div>
       {recorded.length === 0 ? (
-        <p className="rounded-xl border-2 border-dashed border-ink/20 p-3 text-xs opacity-70">
-          Record your first creature to unlock avatars and a showcase.
+        <p className="mt-2 rounded-xl border-2 border-dashed border-ink/20 p-3 text-xs opacity-70">
+          Record creatures to unlock more avatars and a showcase.
         </p>
       ) : (
-        <div className="flex flex-wrap gap-2">
+        <div className="mt-2 flex flex-wrap gap-2">
           {recorded.map((cid) => {
             const isAvatar = game.profile.avatar === cid;
             const inShowcase = game.profile.showcase.includes(cid);

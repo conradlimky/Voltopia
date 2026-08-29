@@ -1,17 +1,21 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from './state/store';
 import { GardenScene } from './ui/GardenScene';
 import { HUD } from './ui/HUD';
+import { LoadingScreen } from './ui/LoadingScreen';
 import { Panels } from './ui/Panels';
 import { RecordModal } from './ui/RecordModal';
 import { Toasts } from './ui/Toasts';
 import { TraderLayer } from './ui/TraderLayer';
+import { Tutorial } from './ui/Tutorial';
 import { DevPanel } from './ui/DevPanel';
 
 export default function App() {
   const tick = useStore((s) => s.tick);
   const toggleDev = useStore((s) => s.toggleDev);
   const cancelPlacement = useStore((s) => s.cancelPlacement);
+  const tutorialDone = useStore((s) => s.game.tutorialDone);
+  const [loading, setLoading] = useState(true);
 
   // The 1 Hz tick drives RENDERING and calls the pure catch-up pass.
   // Game state never advances inside a timer callback of its own.
@@ -49,6 +53,8 @@ export default function App() {
         <TraderLayer />
         <RecordModal />
         <DevPanel />
+        {!loading && !tutorialDone && <Tutorial />}
+        {loading && <LoadingScreen onDone={() => setLoading(false)} />}
       </div>
     </div>
   );

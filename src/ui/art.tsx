@@ -729,6 +729,35 @@ const icon_coin = (
   </g>
 );
 
+/** The garden's resident guide — a munchkin cat: big head, stubby legs. */
+const munchkin_cat = (
+  <g>
+    {/* tail */}
+    <path d="M52 44c6-2 8-8 5-13" fill="none" stroke="#e2953f" strokeWidth={7} strokeLinecap="round" />
+    <path d="M52 44c6-2 8-8 5-13" fill="none" {...out()} />
+    {/* body — long and low */}
+    <rect x={12} y={34} width={42} height={19} rx={9.5} fill="#f2dfc0" {...out()} />
+    <path d="M34 36c4-2 10-2 14 1v14h-14Z" fill="#e2953f" stroke="none" />
+    <rect x={12} y={34} width={42} height={19} rx={9.5} fill="none" {...out()} />
+    {/* stubby legs */}
+    <path d="M18 53v4M27 53v4M40 53v4M49 53v4" stroke={INK} strokeWidth={5.6} strokeLinecap="round" />
+    <path d="M18 53v3.4M27 53v3.4M40 53v3.4M49 53v3.4" stroke="#f2dfc0" strokeWidth={3} strokeLinecap="round" />
+    {/* head */}
+    <path d="M11 15l3-9 8 5M35 15l-3-9-8 5" fill="#e2953f" {...out()} />
+    <path d="M14.5 12l1.5-4 3.6 2.4Z" fill="#f0b5a0" stroke="none" />
+    <path d="M31.5 12l-1.5-4-3.6 2.4Z" fill="#f0b5a0" stroke="none" />
+    <ellipse cx={23} cy={25} rx={16} ry={14.5} fill="#f2dfc0" {...out()} />
+    <path d="M10 18c3-3 7-5 11-5" stroke="#e2953f" strokeWidth={4} strokeLinecap="round" fill="none" />
+    {eye(16.5, 23, 2.8)}
+    {eye(29.5, 23, 2.8)}
+    <path d="M21.4 29.2a2 2 0 0 1 3.2 0c0 1.2-1.6 2.2-1.6 2.2s-1.6-1-1.6-2.2Z" fill="#d96a55" stroke="none" />
+    <path d="M20 33c1.8 1.6 4.2 1.6 6 0" fill="none" {...out()} />
+    <path d="M4 24l8 1M4 30l8-1M42 24l-8 1M42 30l-8-1" stroke={INK} strokeWidth={1.6} strokeLinecap="round" />
+    {blush(11, 29)}
+    {blush(35, 29)}
+  </g>
+);
+
 const watering_can = (
   <g>
     <path d="M18 26h22v22a4 4 0 0 1-4 4H22a4 4 0 0 1-4-4Z" fill="#8fae62" {...out()} />
@@ -1084,6 +1113,7 @@ export const SPRITES: Record<string, JSX.Element> = {
   icon_dev,
   icon_seedpack,
   watering_can,
+  munchkin_cat,
 };
 
 /** HTML context: a standalone inline SVG. */

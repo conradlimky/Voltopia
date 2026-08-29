@@ -24,6 +24,12 @@
   nothing, tap inspects instead. LONG-PRESS or shift-click a plant opens the
   Water-all confirmation. There is no standalone water-all button.
 - Parcels live in the Parcels tab (chest slots), not in the scene.
+- The Tabs tree button is ICON-ONLY (no label). Munchkin the munchkin cat is
+  every garden's starting animal: resident on the veranda (tappable chatter),
+  default avatar/companion, and the voice of the one-time tutorial
+  (src/ui/Tutorial.tsx, gated by game.tutorialDone; old saves skip it). The
+  loading screen (src/ui/LoadingScreen.tsx) is "board no. 6" in the design's
+  language — olive rays, framed Munchkin, Caprasimo wordmark.
 
 ## Source of truth, in precedence order
 1. `docs/ECONOMY.md` — solved economy, slot layout, two-stage spawn, shelving

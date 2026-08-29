@@ -119,6 +119,8 @@ export interface GameState {
   expansionsBought: Partial<Record<SlotType, number>>;
   /** Player profile (scheme §13; layout per mockups). */
   profile: { name: string; avatar: string; showcase: string[] };
+  /** Munchkin-cat intro finished (fresh saves start false). */
+  tutorialDone: boolean;
 }
 
 /** Anything a package can contain, resolved (for the reveal screen). */

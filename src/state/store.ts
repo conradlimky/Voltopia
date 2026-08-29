@@ -46,8 +46,10 @@ function load(): GameState {
     if (raw) {
       const parsed = JSON.parse(raw) as GameState;
       if (parsed.version === SAVE_VERSION) {
-        // Older saves from before the profile existed get the default.
-        parsed.profile ??= { name: 'Gardener', avatar: 'sparrow', showcase: [] };
+        // Older saves from before the profile existed get the default;
+        // saves that predate the tutorial have clearly outgrown it.
+        parsed.profile ??= { name: 'Gardener', avatar: 'munchkin_cat', showcase: [] };
+        parsed.tutorialDone ??= true;
         return parsed;
       }
     }
@@ -122,6 +124,8 @@ interface Store {
   setWaterAllOpen: (open: boolean) => void;
   /** Top-bar dev toggle: tick speed ×100 on/off. */
   toggleFast: () => void;
+  /** Munchkin-cat intro: mark finished (persisted). */
+  finishTutorial: () => void;
 
   toggleDev: () => void;
   devSetScale: (scale: number) => void;
@@ -355,6 +359,10 @@ export const useStore = create<Store>((set, get) => {
       commit({ ...g, profile: { ...g.profile, ...patch } });
     },
     setWaterAllOpen: (open) => set({ waterAllOpen: open }),
+    finishTutorial: () => {
+      const g = get().game;
+      if (!g.tutorialDone) commit({ ...g, tutorialDone: true });
+    },
     toggleFast: () => {
       const g = get().game;
       const next = g.clock.scale === 100 ? 1 : 100;

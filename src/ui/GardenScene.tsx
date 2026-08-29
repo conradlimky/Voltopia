@@ -40,6 +40,16 @@ import { SceneSprite, Sprite } from './art';
 
 const LONG_PRESS_MS = 500;
 
+/** Munchkin's idle chatter — tap the resident cat on the veranda. */
+const CAT_LINES = [
+  'Mrrp. Carry on.',
+  'I supervised the sunflower personally.',
+  'The snail and I have an understanding.',
+  'Water the plants, not the cat.',
+  'Everything here is going exactly as I planned.',
+  'The pond is off-limits. To me. By choice.',
+];
+
 interface Popover {
   slotId: string;
   x: number; // container-relative px
@@ -61,11 +71,13 @@ export function GardenScene() {
   const record_ = useStore((s) => s.record_);
   const water = useStore((s) => s.water);
   const setWaterAllOpen = useStore((s) => s.setWaterAllOpen);
+  const toast = useStore((s) => s.toast);
   const [popover, setPopover] = useState<Popover | null>(null);
   const [pour, setPour] = useState<Pour | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const pressRef = useRef<{ timer: number; fired: boolean } | null>(null);
   const pourSeq = useRef(0);
+  const catLine = useRef(0);
 
   const night = isNight(now);
   const slotById = useMemo(() => Object.fromEntries(game.slots.map((s) => [s.id, s])), [game.slots]);
@@ -184,6 +196,21 @@ export function GardenScene() {
             </g>
           );
         })}
+
+        {/* Munchkin, the resident cat — every garden's starting animal */}
+        <g
+          className="cursor-pointer"
+          onClick={(e) => {
+            e.stopPropagation();
+            toast('munchkin_cat', CAT_LINES[catLine.current++ % CAT_LINES.length]);
+          }}
+        >
+          <circle cx={300} cy={352} r={52} fill="transparent" />
+          <ellipse cx={300} cy={388} rx={34} ry={9} fill="rgba(87,66,46,0.14)" />
+          <g className="anim-bob" style={{ animationDuration: '3.6s' }}>
+            <SceneSprite id="munchkin_cat" x={300} y={386} size={84} />
+          </g>
+        </g>
 
         {/* visitors */}
         {game.visitors
