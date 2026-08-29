@@ -10,7 +10,7 @@
  * lucks even higher (FORM_ODDS), and the reveal pays out the loot.
  */
 import { useEffect, useRef, useState } from 'react';
-import { GROWN_FORMS, PROMOTE_CHANCE, PROMOTE_HOLD_MS, SEED_FLOOR, type GrownForm } from '../config/balance';
+import { GROWN_FORMS, PROMOTE_HOLD_MS, SEED_FLOOR, type GrownForm } from '../config/balance';
 import {
   COSMETIC_BY_ID,
   GNOME,
@@ -101,8 +101,8 @@ function GrowGameInner() {
   // What the NEXT charge is working toward.
   const nextForm: GrownForm | null = curStage < 4 ? GROWN_FORMS[curStage] : null;
   const floorStage = stageOf(SEED_FLOOR[flow.seed.rarity]);
+  // Since the seed starts at its floor, every remaining promotion is a gamble.
   const nextIsGuaranteed = nextForm !== null && curStage + 1 <= floorStage;
-  const nextChance = nextForm ? PROMOTE_CHANCE[nextForm] : 0;
   const chargeMs = nextForm ? PROMOTE_HOLD_MS[nextForm] : 0;
 
   const formDef = current ? GROWN_FORM_DEF[current] : null;
@@ -179,9 +179,7 @@ function GrowGameInner() {
                 ? 'Settled — this is your harvest.'
                 : nextForm === null
                   ? 'Fully grown!'
-                  : nextIsGuaranteed
-                    ? `Watering to ${GROWN_FORM_DEF[nextForm].name} — guaranteed`
-                    : `Watering to ${GROWN_FORM_DEF[nextForm].name} — ${Math.round(nextChance * 100)}% chance`}
+                  : `Keep watering to reach a ${GROWN_FORM_DEF[nextForm].name}…`}
             </div>
           </div>
 

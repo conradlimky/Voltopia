@@ -393,7 +393,11 @@ export const useStore = create<Store>((set, get) => {
     startGrowing: (seedId) => {
       const seed = get().game.magicSeeds.find((s) => s.id === seedId);
       if (!seed) return;
-      set({ growing: { seed, current: null, locked: false }, seedBanner: null });
+      // The seed skips straight to its guaranteed floor form (rare → sapling,
+      // legendary → huge tree). Everything above the floor is a gamble.
+      const floor = B.SEED_FLOOR[seed.rarity];
+      const locked = floor === 'huge_tree'; // legendary is already maxed
+      set({ growing: { seed, current: floor, locked }, seedBanner: null });
     },
     waterMagicSeed: () => {
       const flow = get().growing;
