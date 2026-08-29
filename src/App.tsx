@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useStore } from './state/store';
 import { GardenScene } from './ui/GardenScene';
 import { HUD } from './ui/HUD';
@@ -15,7 +15,8 @@ export default function App() {
   const toggleDev = useStore((s) => s.toggleDev);
   const cancelPlacement = useStore((s) => s.cancelPlacement);
   const tutorialDone = useStore((s) => s.game.tutorialDone);
-  const [loading, setLoading] = useState(true);
+  const loading = useStore((s) => s.loading);
+  const setLoading = useStore((s) => s.setLoading);
 
   // The 1 Hz tick drives RENDERING and calls the pure catch-up pass.
   // Game state never advances inside a timer callback of its own.

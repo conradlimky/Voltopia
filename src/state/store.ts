@@ -96,8 +96,13 @@ interface Store {
   devOpen: boolean;
   /** Water-all confirmation (opened by long-press / shift-click on a plant). */
   waterAllOpen: boolean;
+  /** Boot overlay — true until the loading screen finishes. */
+  loading: boolean;
 
   tick: () => void;
+  setLoading: (v: boolean) => void;
+  /** Dev: wipe the save and rerun the whole boot — loading screen → tutorial. */
+  restartGame: () => void;
   toast: (icon: string, text: string) => void;
   dismissToast: (id: number) => void;
   setPanel: (p: Panel) => void;
@@ -225,8 +230,25 @@ export const useStore = create<Store>((set, get) => {
     traderBanner: null,
     devOpen: false,
     waterAllOpen: false,
+    loading: true,
 
     tick: runCatchUp,
+    setLoading: (v) => set({ loading: v }),
+    restartGame: () => {
+      const fresh = newGame(Date.now(), Math.floor(Math.random() * 2 ** 31));
+      commit(fresh);
+      set({
+        panel: null,
+        placement: null,
+        record: null,
+        opening: null,
+        traderBanner: null,
+        waterAllOpen: false,
+        devOpen: false,
+        toasts: [],
+        loading: true,
+      });
+    },
     toast: pushToast,
     dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
     setPanel: (panel) => set({ panel, placement: null }),
@@ -410,10 +432,7 @@ export const useStore = create<Store>((set, get) => {
       pushToast('stage_seed', 'One of every seed.');
     },
     devReset: () => {
-      const fresh = newGame(Date.now(), Math.floor(Math.random() * 2 ** 31));
-      commit(fresh);
-      set({ panel: null, placement: null, record: null, opening: null, devOpen: false });
-      pushToast('icon_clock', 'Fresh garden.');
+      get().restartGame();
     },
   };
 });

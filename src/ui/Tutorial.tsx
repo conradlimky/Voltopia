@@ -12,7 +12,7 @@ import { Sprite } from './art';
 interface Step {
   text: (name: string) => string;
   /** Where the bouncing arrow points, if anywhere. */
-  point?: 'tabs' | 'album' | 'beds' | 'dev';
+  point?: 'tabs' | 'beds' | 'dev';
   /** This step shows the name input instead of tap-to-continue. */
   nameInput?: boolean;
 }
@@ -50,8 +50,7 @@ const STEPS: Step[] = [
   },
   {
     text: (n) =>
-      `That’s the whole secret, ${n}: drop by, water what’s thirsty, and see who wandered in. Your Field Guide progress lives down here. Now — if you need me, I’ll be supervising from the veranda.`,
-    point: 'album',
+      `That’s the whole secret, ${n}: drop by, water what’s thirsty, and see who wandered in. Now — if you need me, I’ll be supervising from the veranda.`,
   },
 ];
 
@@ -138,15 +137,13 @@ export function Tutorial() {
 }
 
 /** A bouncing ink arrow pointing at the thing Munchkin is talking about. */
-function PointArrow({ at }: { at: 'tabs' | 'album' | 'beds' | 'dev' }) {
+function PointArrow({ at }: { at: 'tabs' | 'beds' | 'dev' }) {
   const pos =
     at === 'tabs'
       ? 'top-24 left-7'
-      : at === 'album'
-        ? 'bottom-40 left-1/2 -translate-x-1/2 rotate-180'
-        : at === 'dev'
-          ? 'top-14 right-16'
-          : 'top-[46%] left-1/2 -translate-x-1/2';
+      : at === 'dev'
+        ? 'top-14 right-16'
+        : 'top-[46%] left-1/2 -translate-x-1/2';
   return (
     <div className={`pointer-events-none absolute ${pos}`} style={{ animation: 'bob 1s ease-in-out infinite' }}>
       <svg width="34" height="30" viewBox="0 0 34 30">

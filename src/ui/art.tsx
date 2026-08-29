@@ -997,6 +997,14 @@ const icon_moon = (
   </g>
 );
 
+const icon_restart = (
+  <g>
+    <path d="M50 32a18 18 0 1 1-6-13.4" fill="none" stroke={INK} strokeWidth={6} strokeLinecap="round" />
+    <path d="M44 6l2 13-13 1Z" fill={INK} stroke={INK} strokeWidth={2} strokeLinejoin="round" />
+    <circle cx={32} cy={32} r={4} fill="#e2b13c" stroke={INK} strokeWidth={2} />
+  </g>
+);
+
 const icon_dev = (
   <g>
     <ellipse cx={32} cy={36} rx={14} ry={16} fill="#c4453e" {...out()} />
@@ -1111,6 +1119,7 @@ export const SPRITES: Record<string, JSX.Element> = {
   icon_tap,
   icon_moon,
   icon_dev,
+  icon_restart,
   icon_seedpack,
   watering_can,
   munchkin_cat,

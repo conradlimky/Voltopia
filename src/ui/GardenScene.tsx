@@ -385,12 +385,6 @@ function Backdrop({ night }: { night: boolean }) {
         <circle cx={150} cy={50} r={40} />
         <circle cx={262} cy={44} r={32} />
       </g>
-      {[
-        [120, 96],
-        [235, 80],
-      ].map(([x, y], i) => (
-        <circle key={i} cx={x} cy={y} r={9} fill="#e2a23c" stroke="#57422e" strokeWidth={2.4} />
-      ))}
 
       {/* house wall */}
       <rect y={48} width={1000} height={262} fill={wall} />
@@ -499,27 +493,11 @@ function Backdrop({ night }: { night: boolean }) {
   );
 }
 
+/** Night is a colour, not a prop — no moon or stars to clip the scene. */
 function NightOverlay() {
   return (
     <g pointerEvents="none">
       <rect width={1000} height={1600} fill="#1c2b4d" opacity={0.32} />
-      <g transform="translate(430 78)">
-        <path d="M28 6a22 22 0 1 0 16 34A19 19 0 0 1 28 6Z" fill="#ffe9a3" stroke="#57422e" strokeWidth={3} />
-      </g>
-      {[
-        [60, 30],
-        [350, 24],
-        [520, 40],
-        [960, 26],
-      ].map(([x, y], i) => (
-        <path
-          key={i}
-          d={`M${x} ${y}l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z`}
-          fill="#fbf7ea"
-          className="anim-twinkle"
-          style={{ animationDelay: `${i * 0.5}s` }}
-        />
-      ))}
     </g>
   );
 }
