@@ -77,7 +77,7 @@ export function QuestPanel() {
                   ) : (
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       <TierBtn onClick={() => completeDaily_(q.id, 1)}>
-                        Declared · <Coin n={base} />
+                        Declared · <Coin n={Math.round(base * EVIDENCE_MULTIPLIER[1])} />
                       </TierBtn>
                       {q.tiers.includes(2) && (
                         <TierBtn tone="blue" onClick={() => setCapture({ kind: 'daily', questId: q.id, tier: 2 })}>

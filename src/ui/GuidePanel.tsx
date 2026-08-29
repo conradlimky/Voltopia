@@ -304,9 +304,9 @@ function Herbarium() {
                 />
                 <div className="flex-1">
                   <div className="text-sm font-bold">{p.name}</div>
-                  <div className="text-[10px] opacity-55">
+                  <div className={`text-[10px] ${dormant ? 'text-terra font-bold' : 'opacity-55'}`}>
                     {pl.stage}
-                    {dormant ? ' · dormant — water me' : ''}
+                    {dormant ? ' · wilted — water it!' : ''}
                   </div>
                 </div>
                 <TagChips tags={p.tags} />
@@ -328,11 +328,11 @@ function HealthSummary() {
     <div className="grid grid-cols-3 gap-2">
       {[
         ['Lush', placed.length - dormant, 'bg-leaf/15 border-leaf/50', 'growing · attracts critters'],
-        ['Dormant', dormant, 'bg-wall border-wood-pale', 'water it — never dies'],
+        ['Wilted', dormant, 'bg-wall border-wood-pale', 'Water it!'],
         ['Shelved', shelved, 'bg-paper border-ink/20', 'frozen · no upkeep'],
       ].map(([label, n, cls, sub]) => (
         <div key={label as string} className={`rounded-2xl border-2 p-2.5 text-center ${cls}`}>
-          <Sprite id="icon_leaf" size={22} className={label === 'Dormant' ? 'emoji-dormant' : label === 'Shelved' ? 'opacity-50' : undefined} />
+          <Sprite id="icon_leaf" size={22} className={label === 'Wilted' ? 'emoji-dormant' : label === 'Shelved' ? 'opacity-50' : undefined} />
           <div className="text-sm font-bold">
             {label} · {n}
           </div>

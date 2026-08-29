@@ -301,7 +301,7 @@ describe('quests — evidence scales, never gates', () => {
     expect(s.packages).toHaveLength(3);
     const r4 = completeDaily(s, 'green_transport', 1, T0);
     expect(r4.ok).toBe(true);
-    expect(r4.coins).toBe(30);
+    expect(r4.coins).toBe(Math.round(30 * EVIDENCE_MULTIPLIER[1])); // declared pays half
     expect(r4.state.packages).toHaveLength(3); // capped
   });
 

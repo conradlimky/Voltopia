@@ -621,10 +621,7 @@ function SlotPopover({
           </span>
         </div>
         {dormant ? (
-          <p className="mt-1 text-xs font-semibold text-slate-500">
-            Dormant — closed up and contributing nothing. One watering restores it fully. Nothing is
-            ever lost.
-          </p>
+          <p className="text-terra mt-1 text-xs font-bold">Wilted — closed up and drawing no visitors. Water it!</p>
         ) : (
           <ThirstBar fraction={thirstFraction(plant, now)} />
         )}

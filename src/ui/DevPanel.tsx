@@ -27,17 +27,17 @@ export function DevPanel() {
   if (!open) {
     return (
       <button
-        className="absolute bottom-24 left-5 z-20 rounded-full bg-white/60 p-1.5 opacity-40 shadow hover:opacity-90"
+        className="border-ink bg-paper hover:bg-cream absolute top-3 right-3 z-20 flex h-9 w-9 items-center justify-center rounded-full border-2 shadow-md"
         onClick={toggle}
         title="Dev panel (`)"
       >
-        <Sprite id="icon_dev" size={18} />
+        <Sprite id="icon_dev" size={20} />
       </button>
     );
   }
 
   return (
-    <div className="bg-ink/95 absolute top-12 right-4 left-4 z-40 rounded-2xl p-4 text-white shadow-2xl">
+    <div className="bg-ink/95 absolute top-14 right-4 left-4 z-40 rounded-2xl p-4 text-white shadow-2xl">
       <div className="flex items-center justify-between">
         <h2 className="flex items-center gap-1.5 text-sm font-bold tracking-wide uppercase">
           <Sprite id="icon_dev" size={18} /> Dev / demo
@@ -51,7 +51,7 @@ export function DevPanel() {
       </p>
 
       <Section label="Time warp">
-        {[1, 60, 1440].map((s) => (
+        {[1, 100, 1440].map((s) => (
           <Btn key={s} active={game.clock.scale === s} onClick={() => devSetScale(s)}>
             ×{s}
           </Btn>
@@ -101,7 +101,7 @@ export function DevPanel() {
       <Section label="Save">
         <Btn onClick={devShowcase_}>Showcase garden</Btn>
         <Btn onClick={devReset} danger>
-          Reset
+          <Sprite id="icon_restart" size={14} /> Restart (loading + tutorial)
         </Btn>
       </Section>
     </div>

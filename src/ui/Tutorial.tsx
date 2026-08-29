@@ -37,11 +37,11 @@ const STEPS: Step[] = [
   },
   {
     text: () =>
-      'Plants give the garden its charm, and charm brings creatures wandering in. Tap a visitor to record it in the Field Guide before it leaves — miss it, and all you get is a mysterious clue. Very dramatic.',
+      'Plants give the garden its charm, and charm brings creatures wandering in. Tap a visitor before it leaves to record it — miss it, and all you get is a mysterious clue. Very dramatic.',
   },
   {
     text: () =>
-      'That tree button up there is the Tabs menu — Shop, Missions, Inventory, Parcels, Field Guide, Social. Everything lives in the tree. Sensible, if you ask me.',
+      'That tree button up there holds every tab — Shop, Missions, Inventory, Parcels, Social, and the Field Guide, where your recorded creatures live. Everything is in the tree. Sensible, if you ask me.',
     point: 'tabs',
   },
   {
@@ -50,7 +50,7 @@ const STEPS: Step[] = [
   },
   {
     text: (n) =>
-      `That’s the whole secret, ${n}: drop by, water what’s thirsty, and see who wandered in. Now — if you need me, I’ll be supervising from the veranda.`,
+      `That’s the whole secret, ${n}: drop by, water what’s wilted, and see who wandered in — the tree remembers the rest. If you need me, I’ll be supervising from the veranda.`,
   },
 ];
 

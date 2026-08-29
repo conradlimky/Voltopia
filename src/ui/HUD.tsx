@@ -1,10 +1,11 @@
 /**
- * HUD — status row (coins · dev restart · dev ×100), the icon-only tree
- * Tabs button opening the navigation menu (Garden / Shop / Missions /
- * Inventory / Parcels / Field Guide / Social). No garden tag counters, no
- * day counter — players see cause and effect through creatures, not numbers.
+ * HUD — coins up top, the icon-only tree Tabs button opening the navigation
+ * menu (Shop / Missions / Inventory / Parcels / Field Guide / Social). All
+ * dev controls live in the ladybug dev panel (top right). No garden tag
+ * counters, no day counter — players see cause and effect through
+ * creatures, not numbers.
  */
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { waterAllPlan } from '../engine/plants';
 import { dayOf } from '../engine/clock';
 import { useStore, type Panel } from '../state/store';
@@ -16,24 +17,12 @@ export function HUD() {
   const now = useStore((s) => s.now);
   const setPanel = useStore((s) => s.setPanel);
   const panel = useStore((s) => s.panel);
-  const toggleFast = useStore((s) => s.toggleFast);
-  const restartGame = useStore((s) => s.restartGame);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [armReset, setArmReset] = useState(false);
 
   const scale = game.clock.scale;
-  const fast = scale === 100;
   const missionsLeft = 4 - ['aircon_25', 'fans_not_aircon', 'sockets_off', 'green_transport'].filter(
     (q) => game.quests.dailies[q]?.day === dayOf(now),
   ).length;
-
-  // The restart button arms on first tap and fires on the second —
-  // a mis-tap must never wipe a save.
-  useEffect(() => {
-    if (!armReset) return;
-    const t = setTimeout(() => setArmReset(false), 2500);
-    return () => clearTimeout(t);
-  }, [armReset]);
 
   const open = (p: Panel) => {
     setPanel(panel === p ? null : p);
@@ -42,41 +31,16 @@ export function HUD() {
 
   return (
     <>
-      {/* status row */}
-      <div className="pointer-events-none absolute top-3 right-3 left-3 z-20 flex items-center gap-2">
+      {/* status row (the ladybug dev button renders from DevPanel, top right) */}
+      <div className="pointer-events-none absolute top-3 right-16 left-3 z-20 flex items-center gap-2">
         <span className="ds-pill bg-paper pointer-events-auto flex items-center gap-1.5 py-1 pr-3 pl-1.5 text-sm">
           <Sprite id="icon_coin" size={20} /> {game.coins.toLocaleString()}
         </span>
         <div className="flex-1" />
-        {/* dev restart: back to loading screen + tutorial */}
-        <button
-          className={`ds-pill pointer-events-auto flex items-center gap-1 px-2.5 py-1 text-xs transition-colors ${
-            armReset ? 'bg-terra text-white' : 'bg-paper hover:bg-cream'
-          }`}
-          onClick={() => {
-            if (armReset) {
-              setArmReset(false);
-              restartGame();
-            } else {
-              setArmReset(true);
-            }
-          }}
-          title="Dev — restart from the loading screen (wipes the save)"
-        >
-          <Sprite id="icon_restart" size={15} /> {armReset ? 'sure?' : 'restart'}
-        </button>
-        {/* dev mode: tick speed ×100 */}
-        <button
-          className={`ds-pill pointer-events-auto flex items-center gap-1 px-2.5 py-1 text-xs transition-colors ${
-            fast ? 'bg-terra text-white' : 'bg-paper hover:bg-cream'
-          }`}
-          onClick={toggleFast}
-          title="Dev mode — tick speed ×100"
-        >
-          <Sprite id="icon_fast" size={16} /> {fast ? '×100' : 'dev'}
-        </button>
-        {scale !== 1 && scale !== 100 && (
-          <span className="ds-pill bg-sun/40 pointer-events-auto px-2.5 py-1 text-xs">×{scale}</span>
+        {scale !== 1 && (
+          <span className="ds-pill bg-sun/40 pointer-events-auto flex items-center gap-1 px-2.5 py-1 text-xs">
+            <Sprite id="icon_fast" size={14} /> ×{scale}
+          </span>
         )}
       </div>
 
@@ -91,7 +55,6 @@ export function HUD() {
         </button>
         {menuOpen && (
           <div className="anim-pop flex flex-col items-start gap-1.5">
-            <MenuButton label="Garden" icon="icon_leaf" active={!panel} onClick={() => open(null)} />
             <MenuButton label="Shop" icon="icon_seedpack" onClick={() => open('shop')} />
             <MenuButton label="Missions" icon="icon_quests" badge={missionsLeft || undefined} onClick={() => open('quests')} />
             <MenuButton label="Inventory" icon="icon_bag" onClick={() => open('inventory')} />

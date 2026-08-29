@@ -260,7 +260,13 @@ export const NATIONAL_REFERENCE = {
 export type EvidenceTier = 1 | 2 | 3 | 4;
 
 export const EVIDENCE_MULTIPLIER: Record<EvidenceTier, number> = {
-  1: 1.0,   // declared
+  /**
+   * Designer ruling (2026-08-29): declared-only completions pay HALF the
+   * base so honest evidence is always the better deal. Note this halves
+   * the ECONOMY.md income table for a declared-only player (~47/day
+   * committed instead of ~95) — photo-tier play restores it.
+   */
+  1: 0.5,   // declared
   2: 1.25,  // single live-camera photo
   3: 1.6,   // paired capture or completed timer
   4: 2.0,   // peer confirmed

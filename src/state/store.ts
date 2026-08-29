@@ -127,8 +127,6 @@ interface Store {
   clearTraderBanner: () => void;
   setProfile: (patch: Partial<GameState['profile']>) => void;
   setWaterAllOpen: (open: boolean) => void;
-  /** Top-bar dev toggle: tick speed ×100 on/off. */
-  toggleFast: () => void;
   /** Munchkin-cat intro: mark finished (persisted). */
   finishTutorial: () => void;
 
@@ -180,7 +178,7 @@ export const useStore = create<Store>((set, get) => {
           pushToast('icon_sparkle', 'You just missed a visitor — a new clue was left behind.');
           break;
         case 'dormant':
-          pushToast('icon_sleep', 'A plant has gone dormant. Water restores it fully.');
+          pushToast('icon_sleep', 'A plant has wilted. Water it!');
           break;
         case 'login_reward':
           pushToast('stage_sprout', `Daily visit — +${e.coins} coins.`);
@@ -384,14 +382,6 @@ export const useStore = create<Store>((set, get) => {
     finishTutorial: () => {
       const g = get().game;
       if (!g.tutorialDone) commit({ ...g, tutorialDone: true });
-    },
-    toggleFast: () => {
-      const g = get().game;
-      const next = g.clock.scale === 100 ? 1 : 100;
-      B.setTimeScale(next);
-      commit({ ...g, clock: withScale(g.clock, next) });
-      pushToast('icon_fast', next === 100 ? 'Dev mode: time ×100' : 'Back to real time');
-      runCatchUp();
     },
 
     toggleDev: () => set((s) => ({ devOpen: !s.devOpen })),
