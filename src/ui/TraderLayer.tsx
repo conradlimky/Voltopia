@@ -50,14 +50,20 @@ type Phase = 'arrive' | 'shake' | 'reveal';
 
 function PackageOpening() {
   const opening = useStore((s) => s.opening);
+  if (!opening) return null;
+  // Key by package id: a fresh ceremony starts at 'arrive' with no state juggling.
+  return <Ceremony key={opening.pkg.id} />;
+}
+
+function Ceremony() {
+  const opening = useStore((s) => s.opening);
   const close = useStore((s) => s.closeOpening);
   const [phase, setPhase] = useState<Phase>('arrive');
 
   const tier = opening?.pkg.tier;
 
   useEffect(() => {
-    if (!opening || !tier) return;
-    setPhase('arrive');
+    if (!tier) return;
     const total = OPENING_ANIMATION_MS[tier];
     const t1 = setTimeout(() => setPhase('shake'), total * 0.35);
     const t2 = setTimeout(() => setPhase('reveal'), total);
@@ -65,7 +71,7 @@ function PackageOpening() {
       clearTimeout(t1);
       clearTimeout(t2);
     };
-  }, [opening, tier]);
+  }, [tier]);
 
   if (!opening || !tier) return null;
   const trader = TRADERS[tier];
