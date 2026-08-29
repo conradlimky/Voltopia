@@ -1,34 +1,47 @@
 /**
  * ocr.ts — on-device digit OCR via Tesseract.js.
  *
- * Everything is self-hosted from /public/tess (worker, WASM core, model), so
- * nothing leaves the phone — the "analysed on-device, only a fingerprint
- * stored" promise holds. A single lazily-created worker is reused. OCR
- * UPGRADES a photo mission to auto-verified; a failure never gates — the
- * caller falls back to a declared photo.
+ * Self-hosted from /public/tess (worker + wasm core + models) so nothing
+ * leaves the device. Two models: `eng` for printed labels, `ssd_int` for the
+ * SEVEN-SEGMENT digits on aircon remotes (the default model can't read those).
+ *
+ * Key correctness fixes:
+ *  - page-seg mode 7 (single text line): the default mode tries to parse a
+ *    whole page and reliably fails on a lone cropped number.
+ *  - proper Otsu binarisation with auto polarity (works for dark-on-light AND
+ *    light-on-display), plus gap-bridging dilation for seven-segment.
+ *  - one worker cached per language.
+ *
+ * OCR UPGRADES a photo to auto-verified; it never gates the mission (the
+ * caller falls back to a Declared submission).
  */
 import type { Worker } from 'tesseract.js';
-import { OCR, OCR_RULES, type OcrRule } from '../config/balance';
+import { OCR, OCR_LANG, OCR_RULES, OCR_SEVEN_SEGMENT, type OcrRule } from '../config/balance';
 
-// tesseract.js is loaded lazily (only when OCR actually runs) so it never
-// blocks app boot and a load failure degrades gracefully to declared photo.
-let workerPromise: Promise<Worker> | null = null;
+const workers = new Map<string, Promise<Worker>>();
 
-async function getWorker(): Promise<Worker> {
-  if (!workerPromise) {
-    workerPromise = import('tesseract.js').then(async (mod) => {
-      const createWorker = (mod as { createWorker: typeof import('tesseract.js').createWorker }).createWorker
-        ?? (mod as { default: { createWorker: typeof import('tesseract.js').createWorker } }).default.createWorker;
-      const w = await createWorker(OCR.lang, 1, {
+async function getWorker(lang: string): Promise<Worker> {
+  let w = workers.get(lang);
+  if (!w) {
+    w = import('tesseract.js').then(async (mod) => {
+      const createWorker =
+        (mod as { createWorker?: typeof import('tesseract.js').createWorker }).createWorker ??
+        (mod as { default: { createWorker: typeof import('tesseract.js').createWorker } }).default.createWorker;
+      const worker = await createWorker(lang, 1, {
         workerPath: OCR.workerPath,
         corePath: OCR.corePath,
         langPath: OCR.langPath,
       });
-      await w.setParameters({ tessedit_char_whitelist: OCR.charWhitelist });
-      return w;
+      await worker.setParameters({
+        tessedit_char_whitelist: OCR.charWhitelist,
+        // 7 = treat the image as a single text line (a lone number).
+        tessedit_pageseg_mode: '7' as unknown as import('tesseract.js').PSM,
+      });
+      return worker;
     });
+    workers.set(lang, w);
   }
-  return workerPromise;
+  return w;
 }
 
 export interface OcrResult {
@@ -39,7 +52,6 @@ export interface OcrResult {
   hint?: string;
 }
 
-/** Does this mission have an OCR rule (i.e. is OCR verification available)? */
 export function hasOcrRule(missionId: string): boolean {
   return !!OCR_RULES[missionId];
 }
@@ -48,17 +60,116 @@ export function ocrHint(missionId: string): string | undefined {
   return OCR_RULES[missionId]?.hint;
 }
 
+/* ── preprocessing ─────────────────────────────────────────────────── */
+
+/** Otsu threshold on a greyscale histogram. */
+function otsu(hist: number[], total: number): number {
+  let sum = 0;
+  for (let i = 0; i < 256; i++) sum += i * hist[i];
+  let sumB = 0;
+  let wB = 0;
+  let max = 0;
+  let threshold = 127;
+  for (let t = 0; t < 256; t++) {
+    wB += hist[t];
+    if (wB === 0) continue;
+    const wF = total - wB;
+    if (wF === 0) break;
+    sumB += t * hist[t];
+    const mB = sumB / wB;
+    const mF = (sum - sumB) / wF;
+    const between = wB * wF * (mB - mF) * (mB - mF);
+    if (between > max) {
+      max = between;
+      threshold = t;
+    }
+  }
+  return threshold;
+}
+
+/**
+ * Binarise a canvas: greyscale → Otsu threshold → make the DIGITS black on a
+ * white ground (auto-detecting polarity), then dilate the black strokes a
+ * little to bridge seven-segment gaps. Returns a new canvas Tesseract likes.
+ */
+function preprocess(src: HTMLCanvasElement, sevenSegment: boolean): HTMLCanvasElement {
+  const w = src.width;
+  const h = src.height;
+  const sctx = src.getContext('2d')!;
+  const data = sctx.getImageData(0, 0, w, h).data;
+
+  const grey = new Uint8Array(w * h);
+  const hist = new Array(256).fill(0);
+  for (let i = 0; i < w * h; i++) {
+    const g = Math.round(0.299 * data[i * 4] + 0.587 * data[i * 4 + 1] + 0.114 * data[i * 4 + 2]);
+    grey[i] = g;
+    hist[g]++;
+  }
+  const th = otsu(hist, w * h);
+
+  // Decide polarity: are the dark pixels the minority (ink) or the ground?
+  let darkCount = 0;
+  for (let i = 0; i < w * h; i++) if (grey[i] < th) darkCount++;
+  const inkIsDark = darkCount < w * h * 0.5; // ink is usually the minority
+
+  // bin[i] = 1 where the DIGIT ink is.
+  const bin = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    const below = grey[i] < th;
+    bin[i] = (inkIsDark ? below : !below) ? 1 : 0;
+  }
+
+  // Dilate the ink to connect segment gaps (heavier for seven-segment).
+  const passes = sevenSegment ? 2 : 1;
+  let cur = bin;
+  for (let p = 0; p < passes; p++) {
+    const next = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        let on = 0;
+        for (let dy = -1; dy <= 1 && !on; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const nx = x + dx;
+            const ny = y + dy;
+            if (nx >= 0 && nx < w && ny >= 0 && ny < h && cur[ny * w + nx]) {
+              on = 1;
+              break;
+            }
+          }
+        }
+        next[y * w + x] = on;
+      }
+    }
+    cur = next;
+  }
+
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  const octx = out.getContext('2d')!;
+  const outImg = octx.createImageData(w, h);
+  for (let i = 0; i < w * h; i++) {
+    const v = cur[i] ? 0 : 255; // black ink on white
+    outImg.data[i * 4] = outImg.data[i * 4 + 1] = outImg.data[i * 4 + 2] = v;
+    outImg.data[i * 4 + 3] = 255;
+  }
+  octx.putImageData(outImg, 0, 0);
+  return out;
+}
+
 /**
  * Run OCR on a canvas crop (the aim box) and evaluate the mission's rule.
- * Never throws — on any failure it returns { ran:false } so the caller can
- * still accept the photo as declared.
+ * Never throws — on any failure returns { ran:false } so the caller can offer
+ * a Declared fallback.
  */
 export async function runOcr(missionId: string, canvas: HTMLCanvasElement): Promise<OcrResult> {
   const rule: OcrRule | null | undefined = OCR_RULES[missionId];
   if (!rule) return { ran: false, passed: false, text: '', value: null };
   try {
-    const worker = await getWorker();
-    const { data } = await worker.recognize(canvas);
+    const lang = OCR_LANG[missionId] ?? 'eng';
+    const worker = await getWorker(lang);
+    const prepped = preprocess(canvas, !!OCR_SEVEN_SEGMENT[missionId]);
+    const { data } = await worker.recognize(prepped);
     const text = (data.text || '').replace(/\s+/g, ' ').trim();
     const m = rule.extract.exec(text);
     const value = m ? parseFloat(m[1]) : null;
@@ -69,11 +180,33 @@ export async function runOcr(missionId: string, canvas: HTMLCanvasElement): Prom
   }
 }
 
-/** Free the worker (e.g. on unmount of the last capture). */
+/**
+ * DEV self-test: render a number to a canvas and OCR it, so the whole pipeline
+ * can be verified without a camera. Returns what the engine read.
+ */
+export async function ocrSelfTest(text = '25', sevenSegment = false): Promise<OcrResult & { drew: string }> {
+  const c = document.createElement('canvas');
+  c.width = 320;
+  c.height = 160;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.fillStyle = '#111';
+  ctx.font = sevenSegment ? 'bold 110px "DSEG7 Classic", monospace' : 'bold 110px Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, c.width / 2, c.height / 2);
+  const res = await runOcr('aircon_25', c);
+  return { ...res, drew: text };
+}
+
 export async function disposeOcr() {
-  if (workerPromise) {
-    const w = await workerPromise;
-    await w.terminate();
-    workerPromise = null;
+  for (const p of workers.values()) {
+    try {
+      (await p).terminate();
+    } catch {
+      // already gone
+    }
   }
+  workers.clear();
 }

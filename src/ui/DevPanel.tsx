@@ -22,6 +22,7 @@ export function DevPanel() {
   const devShowcase_ = useStore((s) => s.devShowcase_);
   const devAllSeeds_ = useStore((s) => s.devAllSeeds_);
   const devReset = useStore((s) => s.devReset);
+  const toast = useStore((s) => s.toast);
   const [creature, setCreature] = useState(CREATURES[0].id);
 
   if (!open) {
@@ -96,6 +97,22 @@ export function DevPanel() {
         </Btn>
         <Btn onClick={devGrow}>Grow all</Btn>
         <Btn onClick={devAllSeeds_}>All seeds</Btn>
+      </Section>
+
+      <Section label="OCR self-test">
+        <Btn
+          onClick={async () => {
+            toast('icon_camera', 'Testing OCR…');
+            const { ocrSelfTest } = await import('../capture/ocr');
+            const r = await ocrSelfTest('25');
+            toast(
+              r.passed ? 'icon_check' : 'icon_block',
+              r.ran ? `Read "${r.text}" → value ${r.value} ${r.passed ? '✓' : '(fail)'}` : 'OCR engine failed to run',
+            );
+          }}
+        >
+          Read "25"
+        </Btn>
       </Section>
 
       <Section label="Save">

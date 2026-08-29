@@ -488,12 +488,30 @@ export const DHASH_DUPLICATE_DISTANCE = 10;
 export const OCR = {
   workerPath: '/tess/worker.min.js',
   corePath: '/tess/', // tesseract-core-*.wasm.js live here
-  langPath: '/tess/', // eng.traineddata.gz
-  lang: 'eng',
+  langPath: '/tess/', // <lang>.traineddata.gz
   /** Only these characters are considered — digits + the degree/temp glyphs. */
   charWhitelist: '0123456789.°CF',
   /** Fraction of the frame the aim box covers (centered). */
-  aimBox: { w: 0.6, h: 0.34 },
+  aimBox: { w: 0.62, h: 0.4 },
+};
+
+/**
+ * Which trained model each OCR mission uses. Aircon remotes show SEVEN-SEGMENT
+ * digits (the gapped "digital clock" style) which the default `eng` model
+ * can't read — those use `ssd_int`, a model trained on seven-segment displays.
+ * Efficiency labels are printed, so `eng` is fine.
+ */
+export const OCR_LANG: Record<string, string> = {
+  // Combined: reads both the seven-segment (ssd_int) digits on a remote AND
+  // ordinary printed digits (eng) on an LCD or a phone screen.
+  aircon_25: 'ssd_int+eng',
+  appliance_4_ticks: 'eng',
+  fitting_2_ticks: 'eng',
+};
+
+/** Missions whose digits are seven-segment — they get gap-bridging dilation. */
+export const OCR_SEVEN_SEGMENT: Record<string, boolean> = {
+  aircon_25: true,
 };
 
 /**
