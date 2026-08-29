@@ -692,7 +692,7 @@ function SlotPopover({
             <Sprite id="icon_seedpack" size={16} /> No seeds fit — visit the Shop
           </button>
         ) : (
-          <div className="mt-1.5 flex flex-col gap-1.5">
+          <div className="panel-scroll mt-1.5 flex max-h-56 flex-col gap-1.5 overflow-y-auto pr-1">
             {fits.map(([speciesId, n]) => {
               const s = PLANT_BY_ID[speciesId];
               return (
