@@ -11,13 +11,16 @@
  * never the photo itself.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { PAIRED_CAPTURE } from '../config/balance';
+import { OCR, PAIRED_CAPTURE } from '../config/balance';
 import { Sprite } from '../ui/art';
+import { hasOcrRule, ocrHint, runOcr } from './ocr';
 import { correlation, dHash, toGrey } from './verification';
 
 export interface CaptureResult {
   hash: string;
   paired?: boolean;
+  /** True when on-device OCR read the required value from the frame. */
+  ocrVerified?: boolean;
 }
 
 interface Frame {
@@ -30,10 +33,13 @@ interface Frame {
 export function CameraCapture({
   mode,
   title,
+  ocrMissionId,
   onDone,
 }: {
   mode: 'single' | 'paired';
   title: string;
+  /** When set and OCR has a rule for it, the frame is auto-read (aim box). */
+  ocrMissionId?: string;
   onDone: (result: CaptureResult | null) => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -42,6 +48,10 @@ export function CameraCapture({
   const [first, setFirst] = useState<Frame | null>(null);
   const [verdict, setVerdict] = useState<'match' | 'mismatch' | null>(null);
   const [remaining, setRemaining] = useState(Math.round(PAIRED_CAPTURE.windowMs / 1000));
+  const [reading, setReading] = useState(false);
+  const [ocrMsg, setOcrMsg] = useState<string | null>(null);
+
+  const ocrOn = !!ocrMissionId && hasOcrRule(ocrMissionId) && mode === 'single';
 
   useEffect(() => {
     let cancelled = false;
@@ -100,10 +110,60 @@ export function CameraCapture({
     };
   }, []);
 
+  /** Crop the centered aim box from the live video into a canvas for OCR. */
+  const grabAimBox = useCallback((): HTMLCanvasElement | null => {
+    const video = videoRef.current;
+    if (!video || video.videoWidth === 0) return null;
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    const bw = vw * OCR.aimBox.w;
+    const bh = vh * OCR.aimBox.h;
+    const bx = (vw - bw) / 2;
+    const by = (vh - bh) / 2;
+    // Upscale the crop — small digits OCR far better enlarged.
+    const scale = Math.max(1, 480 / bw);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bw * scale);
+    canvas.height = Math.round(bh * scale);
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(video, bx, by, bw, bh, 0, 0, canvas.width, canvas.height);
+    // Light contrast boost + greyscale for the engine.
+    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      const v = g > 128 ? Math.min(255, g * 1.2) : Math.max(0, g * 0.8);
+      d[i] = d[i + 1] = d[i + 2] = v;
+    }
+    ctx.putImageData(img, 0, 0);
+    return canvas;
+  }, []);
+
   const capture = () => {
     const frame = grabFrame();
     if (!frame) return;
     if (mode === 'single') {
+      if (ocrOn && ocrMissionId) {
+        const box = grabAimBox();
+        if (box) {
+          setReading(true);
+          setOcrMsg(null);
+          runOcr(ocrMissionId, box).then((res) => {
+            setReading(false);
+            if (res.ran && res.passed) {
+              setOcrMsg('read');
+              setTimeout(() => onDone({ hash: frame.hash, ocrVerified: true }), 800);
+            } else if (res.ran) {
+              // OCR ran but the value didn't pass — let the player retry or accept.
+              setOcrMsg(res.value !== null ? `Read "${res.value}" — not valid. Reframe or accept as photo.` : 'Could not read it. Reframe or accept as photo.');
+            } else {
+              // OCR unavailable — accept as a plain photo (evidence never gates).
+              onDone({ hash: frame.hash });
+            }
+          });
+          return;
+        }
+      }
       onDone({ hash: frame.hash });
       return;
     }
@@ -143,6 +203,22 @@ export function CameraCapture({
           <>
             <div className="relative mt-3 overflow-hidden rounded-2xl bg-black">
               <video ref={videoRef} autoPlay playsInline muted className="h-64 w-full object-cover" />
+              {/* OCR aim box */}
+              {ocrOn && (
+                <div
+                  className="pointer-events-none absolute rounded-lg border-2 border-dashed border-white/90"
+                  style={{
+                    left: `${(0.5 - OCR.aimBox.w / 2) * 100}%`,
+                    top: `${(0.5 - OCR.aimBox.h / 2) * 100}%`,
+                    width: `${OCR.aimBox.w * 100}%`,
+                    height: `${OCR.aimBox.h * 100}%`,
+                  }}
+                >
+                  <span className="absolute -top-6 left-0 rounded bg-black/60 px-2 py-0.5 text-[10px] font-bold text-white">
+                    line up the number here
+                  </span>
+                </div>
+              )}
               {first && mode === 'paired' && (
                 <img
                   src={first.thumb}
@@ -151,13 +227,23 @@ export function CameraCapture({
                 />
               )}
               {verdict === 'match' && (
-                <div className="absolute inset-0 flex items-center justify-center bg-leaf/70 text-lg font-bold text-white">
+                <div className="bg-leaf/70 absolute inset-0 flex items-center justify-center text-lg font-bold text-white">
                   ✓ Same scene — verified
                 </div>
               )}
               {verdict === 'mismatch' && (
                 <div className="absolute inset-0 flex items-center justify-center bg-orange-500/70 p-4 text-center text-sm font-bold text-white">
                   Scenes don't match — hold the camera steady and try the pair again
+                </div>
+              )}
+              {reading && (
+                <div className="absolute inset-0 flex items-center justify-center bg-black/60 text-sm font-bold text-white">
+                  Reading the number…
+                </div>
+              )}
+              {ocrMsg === 'read' && (
+                <div className="bg-leaf/75 absolute inset-0 flex items-center justify-center text-lg font-bold text-white">
+                  ✓ Verified on-device
                 </div>
               )}
             </div>
@@ -168,13 +254,31 @@ export function CameraCapture({
                   : 'Two shots from the same position within 60 seconds. First one now.'}
               </p>
             )}
+            {ocrOn && !ocrMsg && (
+              <p className="mt-2 text-xs opacity-70">{ocrHint(ocrMissionId!) ?? 'Frame the number in the box.'}</p>
+            )}
+            {ocrMsg && ocrMsg !== 'read' && (
+              <p className="text-terra mt-2 text-xs font-semibold">{ocrMsg}</p>
+            )}
             <button
-              className="bg-pond mt-3 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-bold text-white shadow hover:brightness-105"
+              className="bg-pond mt-3 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-bold text-white shadow hover:brightness-105 disabled:opacity-50"
               onClick={capture}
+              disabled={reading || ocrMsg === 'read'}
             >
               <Sprite id="icon_camera" size={20} />
-              {mode === 'paired' && first ? 'Second shot' : 'Capture'}
+              {mode === 'paired' && first ? 'Second shot' : ocrOn ? 'Scan number' : 'Capture'}
             </button>
+            {ocrOn && ocrMsg && ocrMsg !== 'read' && (
+              <button
+                className="mt-2 w-full rounded-xl bg-stone-100 px-4 py-2 text-sm font-bold ring-1 ring-stone-200 hover:bg-stone-200"
+                onClick={() => {
+                  const frame = grabFrame();
+                  if (frame) onDone({ hash: frame.hash });
+                }}
+              >
+                Accept as a photo instead
+              </button>
+            )}
           </>
         )}
         <p className="mt-2 text-[10px] opacity-50">

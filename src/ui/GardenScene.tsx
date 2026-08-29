@@ -519,6 +519,8 @@ function SlotPopover({
   const shelve = useStore((s) => s.shelve);
   const clearOvergrown_ = useStore((s) => s.clearOvergrown_);
   const buyExpansion_ = useStore((s) => s.buyExpansion_);
+  const startPlacement = useStore((s) => s.startPlacement);
+  const setPanel = useStore((s) => s.setPanel);
 
   const def = SLOT_DEFS.find((d) => d.id === popover.slotId)!;
   const inst = game.slots.find((s) => s.id === popover.slotId)!;
@@ -571,13 +573,89 @@ function SlotPopover({
       </>
     );
   } else if (!occ) {
+    // Suggest seeds from inventory that can actually go in THIS slot type.
+    const owned = Object.entries(game.seeds).filter(([, n]) => n > 0);
+    const fits = owned.filter(([speciesId]) => PLANT_BY_ID[speciesId]?.slotTypes.includes(def.type));
+    const shelvedPlants = Object.values(game.plants).filter(
+      (p) => p.location === 'shelf' && PLANT_BY_ID[p.speciesId]?.slotTypes.includes(def.type),
+    );
+    const shelvedObjects = Object.values(game.objects).filter(
+      (o) => o.location === 'shelf' && OBJECT_BY_ID[o.speciesId]?.slotTypes.includes(def.type),
+    );
     body = (
       <>
         <div className="font-display text-sm">{def.label}</div>
-        <p className="mt-1 text-xs opacity-75">
-          An open {def.type.replace('_', ' ')} spot. Choose a seed or shelved item in the Inventory tab to
-          place something here.
-        </p>
+        <p className="mt-0.5 text-[11px] opacity-65">Open {def.type.replace('_', ' ')} spot — plant something:</p>
+        {fits.length === 0 && shelvedPlants.length === 0 && shelvedObjects.length === 0 ? (
+          <button
+            className="ds-pill bg-leaf mt-2 flex w-full items-center justify-center gap-1.5 px-3 py-2 text-sm font-bold text-white hover:brightness-105"
+            onClick={() => {
+              setPanel('shop');
+              onClose();
+            }}
+          >
+            <Sprite id="icon_seedpack" size={16} /> No seeds fit — visit the Shop
+          </button>
+        ) : (
+          <div className="mt-1.5 flex flex-col gap-1.5">
+            {fits.map(([speciesId, n]) => {
+              const s = PLANT_BY_ID[speciesId];
+              return (
+                <button
+                  key={speciesId}
+                  className="ds-card flex items-center gap-2 p-1.5 text-left hover:bg-cream"
+                  onClick={() => {
+                    startPlacement({ kind: 'seed', speciesId });
+                    onClose();
+                  }}
+                >
+                  <Sprite id={s.id} size={30} />
+                  <div className="flex-1">
+                    <div className="text-xs font-bold">
+                      {s.name} <span className="opacity-50">×{n}</span>
+                    </div>
+                    <TagChips tags={s.tags} />
+                  </div>
+                  <span className="ds-pill bg-leaf px-2 py-1 text-[11px] font-bold text-white">Plant</span>
+                </button>
+              );
+            })}
+            {shelvedPlants.map((p) => {
+              const s = PLANT_BY_ID[p.speciesId];
+              return (
+                <button
+                  key={p.id}
+                  className="ds-card flex items-center gap-2 p-1.5 text-left hover:bg-cream"
+                  onClick={() => {
+                    startPlacement({ kind: 'shelf', itemId: p.id, speciesId: p.speciesId, isPlant: true });
+                    onClose();
+                  }}
+                >
+                  <Sprite id={s.id} size={30} />
+                  <div className="flex-1 text-xs font-bold">{s.name} <span className="opacity-50">(shelved)</span></div>
+                  <span className="ds-pill bg-sage px-2 py-1 text-[11px] font-bold text-white">Place</span>
+                </button>
+              );
+            })}
+            {shelvedObjects.map((o) => {
+              const s = OBJECT_BY_ID[o.speciesId];
+              return (
+                <button
+                  key={o.id}
+                  className="ds-card flex items-center gap-2 p-1.5 text-left hover:bg-cream"
+                  onClick={() => {
+                    startPlacement({ kind: 'shelf', itemId: o.id, speciesId: o.speciesId, isPlant: false });
+                    onClose();
+                  }}
+                >
+                  <Sprite id={s.id} size={30} />
+                  <div className="flex-1 text-xs font-bold">{s.name} <span className="opacity-50">(shelved)</span></div>
+                  <span className="ds-pill bg-sage px-2 py-1 text-[11px] font-bold text-white">Place</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </>
     );
   } else if (occ.kind === 'object') {

@@ -5,10 +5,10 @@
  * (for commons) the Postman (scheme §8, §11). Recording a creature with a
  * trophy cosmetic unlocks it (ECONOMY.md §6 — trophies prove achievement).
  */
-import { FIRST_RECORD_BONUS, FIRST_RECORD_TRADER } from '../config/balance';
+import { FIRST_RECORD_BONUS, MAGIC_SEED_BY_FIRST_RECORD } from '../config/balance';
 import { CREATURE_BY_ID } from '../config/content';
 import { freshGuideEntry } from './catchup';
-import { grantPackage } from './traders';
+import { grantMagicSeed } from './magicSeeds';
 import type { GameState } from './types';
 
 export interface RecordResult {
@@ -18,7 +18,7 @@ export interface RecordResult {
     firstRecord: boolean;
     bonus: number;
     cosmeticUnlocked?: string;
-    packageTier?: string;
+    magicSeedRarity?: string;
     mementoEarned?: boolean;
   };
 }
@@ -57,16 +57,16 @@ export function recordVisitor(state: GameState, visitorId: string, now: number):
     cosmeticUnlocked = creature.unlocksCosmetic;
   }
 
-  let packageTier: string | undefined;
-  const trader = FIRST_RECORD_TRADER[creature.rarity];
-  if (trader) {
-    draft = grantPackage(draft, trader, `first_record:${creature.id}`, now).state;
-    packageTier = trader;
+  let magicSeedRarity: string | undefined;
+  const seedRarity = MAGIC_SEED_BY_FIRST_RECORD[creature.rarity];
+  if (seedRarity) {
+    draft = grantMagicSeed(draft, seedRarity, `first_record:${creature.id}`, now).state;
+    magicSeedRarity = seedRarity;
   }
 
   return {
     state: draft,
-    recorded: { creatureId: creature.id, firstRecord: true, bonus, cosmeticUnlocked, packageTier },
+    recorded: { creatureId: creature.id, firstRecord: true, bonus, cosmeticUnlocked, magicSeedRarity },
   };
 }
 

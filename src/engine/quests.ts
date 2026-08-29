@@ -9,19 +9,20 @@
  */
 import {
   BENCHMARK_QUEST_COINS,
-  BENCHMARK_TRADER,
   DAILY_QUEST_COINS,
   DHASH_DUPLICATE_DISTANCE,
   EVIDENCE_MULTIPLIER,
+  MAGIC_SEED_BY_BENCHMARK,
+  MAGIC_SEED_BY_EVIDENCE,
   NATIONAL_REFERENCE,
   PACKAGE_CAPS,
-  TRADER_BY_EVIDENCE,
+  SHOWER,
   type EvidenceTier,
-  type TraderTier,
+  type SeedRarity,
 } from '../config/balance';
 import { BENCHMARK_QUESTS, DAILY_QUESTS } from '../config/content';
 import { dayOf, periodOf } from './clock';
-import { grantPackage } from './traders';
+import { grantMagicSeed } from './magicSeeds';
 import { hammingHex } from '../capture/verification';
 import type { BillSubmission, GameState } from './types';
 
@@ -30,7 +31,8 @@ export interface QuestResult {
   ok: boolean;
   error?: string;
   coins?: number;
-  packageTier?: TraderTier;
+  /** Rarity of the magic seed the Gnome delivered, if any. */
+  seedRarity?: SeedRarity;
   met?: boolean;
   baselineCaptured?: boolean;
 }
@@ -76,16 +78,16 @@ export function completeDaily(
     log: [...state.log, { at: now, kind: 'quest', text: `${def.name} — +${coins} coins.` }],
   };
 
-  // Package, if the daily caps allow (max/day + one per quest per day —
+  // Magic seed, if the daily caps allow (max/day + one per quest per day —
   // the once-a-day completion guard above already enforces the latter).
-  let packageTier: TraderTier | undefined;
+  let seedRarity: SeedRarity | undefined;
   if (draft.quests.packagesFromDailies < PACKAGE_CAPS.maxPerDayFromDailyQuests) {
-    packageTier = TRADER_BY_EVIDENCE[tier];
-    draft = grantPackage(draft, packageTier, `daily:${questId}`, now).state;
+    seedRarity = MAGIC_SEED_BY_EVIDENCE[tier];
+    draft = grantMagicSeed(draft, seedRarity, `daily:${questId}`, now).state;
     draft.quests = { ...draft.quests, packagesFromDailies: draft.quests.packagesFromDailies + 1 };
   }
 
-  return { state: draft, ok: true, coins, packageTier };
+  return { state: draft, ok: true, coins, seedRarity };
 }
 
 function applyBenchmark(
@@ -121,17 +123,17 @@ function applyBenchmark(
   };
 
   let coins = 0;
-  let packageTier: TraderTier | undefined;
+  let seedRarity: SeedRarity | undefined;
   if (submission.met) {
     coins = BENCHMARK_QUEST_COINS[questId];
     draft.coins += coins;
-    packageTier = BENCHMARK_TRADER[questId];
-    draft = grantPackage(draft, packageTier, `benchmark:${questId}`, now).state;
+    seedRarity = MAGIC_SEED_BY_BENCHMARK[questId];
+    draft = grantMagicSeed(draft, seedRarity, `benchmark:${questId}`, now).state;
     draft.log.push({ at: now, kind: 'quest', text: `${def.name} — met! +${coins} coins.` });
   } else {
     draft.log.push({ at: now, kind: 'quest', text: `${def.name} — recorded. Not under target this period.` });
   }
-  return { state: draft, ok: true, coins, packageTier, met: submission.met, baselineCaptured };
+  return { state: draft, ok: true, coins, seedRarity, met: submission.met, baselineCaptured };
 }
 
 /** PUB bill: m³ ÷ household size ÷ days → litres/person/day. */
@@ -188,4 +190,46 @@ export function submitLabelPhoto(
   }
   const withHash: GameState = { ...state, photoHashes: [...state.photoHashes, photoHash].slice(-60) };
   return applyBenchmark(withHash, questId, { at: now, value: 1, met: true }, now, null);
+}
+
+/* ── the 5-minute shower timer ─────────────────────────────────────── */
+
+/** Start the shower timer (idempotent — returns the same state if running). */
+export function startShower(state: GameState, now: number): GameState {
+  if (state.shower.startedAt !== null) return state;
+  return { ...state, shower: { ...state.shower, startedAt: now } };
+}
+
+/** Cancel a running shower with no reward. */
+export function cancelShower(state: GameState): GameState {
+  if (state.shower.startedAt === null) return state;
+  return { ...state, shower: { ...state.shower, startedAt: null } };
+}
+
+/**
+ * Finish the shower. Complete iff the timer ran to (near) the end and it
+ * hasn't already been done today. Grants coins + a rare magic seed.
+ */
+export function finishShower(
+  state: GameState,
+  now: number,
+): QuestResult {
+  if (state.shower.startedAt === null) return { state, ok: false, error: 'The shower timer is not running' };
+  const elapsedSec = (now - state.shower.startedAt) / 1000;
+  const complete = elapsedSec >= SHOWER.durationSec - SHOWER.graceSec;
+  const today = dayOf(now);
+  if (!complete) {
+    return { state: cancelShower(state), ok: false, error: 'Stopped early — no reward this time' };
+  }
+  if (state.shower.lastDoneDay === today) {
+    return { state: cancelShower(state), ok: false, error: 'Already showered short today' };
+  }
+  let draft: GameState = {
+    ...state,
+    coins: state.coins + SHOWER.coins,
+    shower: { startedAt: null, lastDoneDay: today },
+    log: [...state.log, { at: now, kind: 'quest', text: `Five-minute shower — +${SHOWER.coins} coins.` }],
+  };
+  draft = grantMagicSeed(draft, SHOWER.reward, 'shower', now).state;
+  return { state: draft, ok: true, coins: SHOWER.coins, seedRarity: SHOWER.reward };
 }

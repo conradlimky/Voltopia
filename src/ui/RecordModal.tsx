@@ -2,7 +2,7 @@
  * RecordModal — the payoff for being present when a creature visits (§8).
  */
 import { FIRST_RECORD_BONUS } from '../config/balance';
-import { COSMETIC_BY_ID, CREATURE_BY_ID, TRADERS } from '../config/content';
+import { COSMETIC_BY_ID, CREATURE_BY_ID, GNOME, MAGIC_SEED_RARITY } from '../config/content';
 import { useStore } from '../state/store';
 import { Sprite } from './art';
 import { TagChips } from './GardenScene';
@@ -55,10 +55,10 @@ export function RecordModal() {
                 {COSMETIC_BY_ID[record.cosmeticUnlocked].name}
               </div>
             )}
-            {record.packageTier && (
+            {record.magicSeedRarity && (
               <div className="mt-1 flex items-center justify-center gap-1.5 text-sm text-amber-700">
-                <Sprite id={TRADERS[record.packageTier as keyof typeof TRADERS].art} size={22} />
-                {TRADERS[record.packageTier as keyof typeof TRADERS].name} heard the news — check the gate!
+                <Sprite id={GNOME.art} size={22} />
+                {GNOME.name} left a {MAGIC_SEED_RARITY[record.magicSeedRarity as keyof typeof MAGIC_SEED_RARITY].label} magic seed!
               </div>
             )}
           </div>

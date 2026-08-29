@@ -4,11 +4,11 @@
  * transform; time warp goes through the same clock the whole game uses, so
  * ×1440 accelerates every system at once.
  */
-import { VISIT_MAX_MS, VISIT_MIN_MS, type TraderTier } from '../config/balance';
+import { VISIT_MAX_MS, VISIT_MIN_MS, type SeedRarity } from '../config/balance';
 import { CREATURE_BY_ID, PLANTS, VISITOR_ANCHORS } from '../config/content';
 import { freshGuideEntry } from './catchup';
 import { Draws } from './rng';
-import { grantPackage } from './traders';
+import { grantMagicSeed } from './magicSeeds';
 import type { GameState } from './types';
 
 export function devGrantCoins(state: GameState, amount: number): GameState {
@@ -48,8 +48,8 @@ export function devInstantGrow(state: GameState, now: number): GameState {
   return { ...state, plants };
 }
 
-export function devSummonTrader(state: GameState, tier: TraderTier, now: number): GameState {
-  return grantPackage(state, tier, 'dev', now).state;
+export function devGrantMagicSeed(state: GameState, rarity: SeedRarity, now: number): GameState {
+  return grantMagicSeed(state, rarity, 'dev', now).state;
 }
 
 /**
@@ -111,7 +111,7 @@ export function devShowcase(state: GameState, now: number): GameState {
   draft.cosmetics = ['kingfisher_totem', 'garden_gnome'];
   draft.seeds = { grass_tuft: 1, berry_bush: 1 };
 
-  draft = grantPackage(draft, 'wizard', 'showcase', now).state;
+  draft = grantMagicSeed(draft, 'legendary', 'showcase', now).state;
   draft.log.push({ at: now, kind: 'info', text: 'Showcase garden loaded.' });
   return draft;
 }

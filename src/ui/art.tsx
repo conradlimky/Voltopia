@@ -473,85 +473,13 @@ const bird_feeder = (
   </g>
 );
 
-/* ── traders & packages ───────────────────────────────────────────── */
-
-const trader_postman = (
-  <g>
-    <circle cx={30} cy={20} r={9} fill="#f2c79a" {...out()} />
-    <path d="M20 17c2-6 8-9 14-7l4 4c-6-2-14-1-18 3Z" fill="#4f7fbf" {...out()} />
-    <path d="M22 30h16l-2 14H24Z" fill="#4f7fbf" {...out()} />
-    <circle cx={20} cy={50} r={8} fill="none" {...out()} />
-    <circle cx={46} cy={50} r={8} fill="none" {...out()} />
-    <path d="M20 50l8-16 14 2-2 14M28 34l-4-4" fill="none" {...out()} />
-    <rect x={40} y={30} width={12} height={9} rx={2} fill="#c98d5a" {...out()} />
-    {eye(27, 19)}
-    <path d="M28 24c1.6 1.2 4 1.2 5.6 0" fill="none" {...out()} />
-  </g>
-);
-
-const trader_peddler = (
-  <g>
-    <circle cx={22} cy={16} r={8} fill="#f2c79a" {...out()} />
-    <path d="M14 13c3-5 12-5 16 0l-4 3c-3-2-6-2-9 0Z" fill="#9c5c38" {...out()} />
-    <path d="M16 25h12l-2 15H18Z" fill="#7d9c5c" {...out()} />
-    <path d="M28 30l22-4" {...out()} />
-    <path d="M34 26h20l-3 14H38Z" fill="#c98d5a" {...out()} />
-    <circle cx={44} cy={48} r={6.4} fill="#8a6a4c" {...out()} />
-    <path d="M18 40l-2 12M24 40l2 12" {...out()} />
-    {eye(20, 15)}
-  </g>
-);
-
-const trader_night_market = (
-  <g>
-    <path d="M12 26c0-6 9-11 20-11s20 5 20 11l-4 4H16Z" fill="#c4453e" {...out()} />
-    <path d="M16 30h32v4H16Z" fill="#e0b23e" {...out()} />
-    <circle cx={32} cy={40} r={9} fill="#f2c79a" {...out()} />
-    <path d="M23 38c0-5 4-9 9-9s9 4 9 9" fill="#5c5c6e" {...out()} />
-    {eye(29, 40)}
-    {eye(36, 40)}
-    <path d="M30 45c1.4 1.2 3.4 1.2 4.8 0" fill="none" {...out()} />
-    {blush(24, 44)}
-    {blush(41, 44)}
-    <g transform="translate(10 40)">
-      <rect x={-3} y={4} width={8} height={10} rx={2} fill="#e08c2f" {...out()} />
-      <path d="M1 0v4" stroke={INK} strokeWidth={1.6} />
-    </g>
-    <g transform="translate(52 40)">
-      <rect x={-4} y={4} width={8} height={10} rx={2} fill="#e08c2f" {...out()} />
-      <path d="M0 0v4" stroke={INK} strokeWidth={1.6} />
-    </g>
-  </g>
-);
-
-const trader_wizard = (
-  <g>
-    <path d="M32 4l10 18H22Z" fill="#5b4a8f" {...out()} />
-    <circle cx={32} cy={13} r={2} fill="#f4c14d" />
-    <circle cx={32} cy={28} r={8} fill="#f2c79a" {...out()} />
-    <path d="M26 33c-2 8 0 14 6 18 6-4 8-10 6-18" fill="#6f5cae" {...out()} />
-    <path d="M27 33c1 6 3 10 5 12 2-2 4-6 5-12" fill="#fbf7ea" stroke="none" opacity={0.9} />
-    {eye(29, 27)}
-    {eye(35, 27)}
-    <path d="M28 33c2 3 6 3 8 0" fill="none" stroke="#d8d8e8" strokeWidth={4} strokeLinecap="round" />
-    <path d="M46 20v32" stroke="#8a6a4c" strokeWidth={3.4} strokeLinecap="round" />
-    <circle cx={46} cy={17} r={3.4} fill="#8fd0e0" {...out()} />
-  </g>
-);
+/* ── the Gnome + magic seeds (parcel pouch kept as an icon) ────────── */
 
 const pkg_parcel = (
   <g>
     <rect x={12} y={22} width={40} height={28} rx={4} fill="#c98d5a" {...out()} />
     <path d="M12 34h40M30 22v28M34 22v28" stroke={INK} strokeWidth={1.8} />
     <path d="M28 22c-2-4 0-8 4-8s6 4 4 8" fill="none" {...out()} />
-  </g>
-);
-
-const pkg_crate = (
-  <g>
-    <path d="M14 26l18-8 18 8v22l-18 8-18-8Z" fill="#e0c193" {...out()} />
-    <path d="M14 26l18 8 18-8M32 34v22" fill="none" {...out()} />
-    <path d="M22 18c2-4 6-6 10-6s8 2 10 6" fill="none" stroke="#c4453e" strokeWidth={3} strokeLinecap="round" />
   </g>
 );
 
@@ -564,14 +492,90 @@ const pkg_box = (
   </g>
 );
 
-const pkg_chest = (
+
+const gnome = (
   <g>
-    <path d="M12 26c0-6 4-10 10-10h20c6 0 10 4 10 10v6H12Z" fill="#7a563a" {...out()} />
-    <rect x={12} y={32} width={40} height={18} rx={3} fill="#8a6a4c" {...out()} />
-    <path d="M20 16v16M44 16v16M20 34v16M44 34v16" stroke="#5f4430" strokeWidth={2.4} />
-    <rect x={27} y={28} width={10} height={12} rx={2} fill="#e0b23e" {...out()} />
-    <circle cx={32} cy={33} r={2} fill="#7c5433" />
-    <path d="M26 12l2-4M38 12l-2-4M32 10V5" stroke="#f4c14d" strokeWidth={2} strokeLinecap="round" />
+    {/* hat */}
+    <path d="M14 26C18 12 30 6 32 6s14 6 18 20c-10-4-24-4-36 0Z" fill="#c4453e" {...out()} />
+    <circle cx={32} cy={7} r={3} fill="#e88a8a" {...out()} />
+    {/* face */}
+    <circle cx={32} cy={30} r={12} fill="#f2c79a" {...out()} />
+    <path d="M14 27c8-3 28-3 36 0" fill="none" {...out()} />
+    {eye(28, 29)}
+    {eye(36, 29)}
+    {blush(24, 33)}
+    {blush(40, 33)}
+    {/* big white beard */}
+    <path d="M20 33c-2 14 6 24 12 24s14-10 12-24c-6 4-18 4-24 0Z" fill="#f5efd8" {...out()} />
+    <path d="M26 40c3 3 9 3 12 0" fill="none" stroke="#cfc8b2" strokeWidth={2} strokeLinecap="round" />
+    {/* body peeking below beard */}
+    <path d="M22 55c2-4 4-6 10-6s8 2 10 6" fill="#4f7a42" {...out()} />
+    <path d="M30 12l1-4 3 2" fill="#f2c79a" stroke="none" />
+  </g>
+);
+
+const magic_seed = (
+  <g>
+    <ellipse cx={32} cy={40} rx={16} ry={19} fill="#a3744c" {...out()} />
+    <path d="M32 22c-6 5-9 12-9 18a9 9 0 0 0 18 0c0-6-3-13-9-18Z" fill="#c99a63" stroke="none" opacity={0.6} />
+    <path d="M32 24c-2 8-2 20 0 30" stroke={INK} strokeWidth={1.8} fill="none" />
+    {/* sparkle magic */}
+    <path d="M46 20l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#ffe9a3" stroke={INK} strokeWidth={1.4} strokeLinejoin="round" />
+    <path d="M16 30l1.4 3.6 3.6 1.4-3.6 1.4L16 40l-1.4-3.6L11 35l3.6-1.4z" fill="#fff" stroke="none" opacity={0.9} />
+  </g>
+);
+
+const form_seedling = (
+  <g>
+    <path d="M32 56V38" stroke="#5d8c46" strokeWidth={4} strokeLinecap="round" />
+    <path d="M32 40c-2-10-9-14-16-13 2 8 8 13 16 13Z" fill="#8fbf6a" {...out()} />
+    <path d="M32 36c2-8 8-12 14-11-2 7-7 11-14 11Z" fill="#5da267" {...out()} />
+    <ellipse cx={32} cy={57} rx={11} ry={3} fill="#8a6a4c" opacity={0.5} />
+  </g>
+);
+
+const form_sapling = (
+  <g>
+    <path d="M32 56V26" stroke="#8a6a4c" strokeWidth={5} strokeLinecap="round" />
+    <path d="M32 40c-6-2-10-6-11-12M32 34c5-2 9-6 10-11" stroke="#7a563a" strokeWidth={3} strokeLinecap="round" fill="none" />
+    <circle cx={24} cy={22} r={12} fill="#5e9457" {...out()} />
+    <circle cx={40} cy={20} r={13} fill="#74ac62" {...out()} />
+    <circle cx={33} cy={30} r={11} fill="#5e9457" stroke="none" />
+    <ellipse cx={32} cy={57} rx={13} ry={3.4} fill="#8a6a4c" opacity={0.5} />
+  </g>
+);
+
+const form_tree = (
+  <g>
+    <path d="M30 58V30" stroke="#7a563a" strokeWidth={7} strokeLinecap="round" />
+    <path d="M30 40c-7-2-11-8-11-14M31 34c6-3 10-9 10-15" stroke="#7a563a" strokeWidth={4} strokeLinecap="round" fill="none" />
+    <circle cx={20} cy={22} r={14} fill="#4f7d4a" {...out()} />
+    <circle cx={44} cy={20} r={15} fill="#5e9457" {...out()} />
+    <circle cx={32} cy={12} r={15} fill="#74ac62" {...out()} />
+    <circle cx={32} cy={30} r={13} fill="#4f7d4a" stroke="none" />
+    <ellipse cx={30} cy={59} rx={16} ry={4} fill="#8a6a4c" opacity={0.5} />
+  </g>
+);
+
+const form_huge_tree = (
+  <g>
+    <path d="M30 60V26" stroke="#6d4a2c" strokeWidth={9} strokeLinecap="round" />
+    <path d="M30 40c-9-2-14-9-14-17M31 34c8-3 13-10 13-18M30 48c-6-1-10-5-11-10" stroke="#6d4a2c" strokeWidth={4.5} strokeLinecap="round" fill="none" />
+    <circle cx={16} cy={22} r={15} fill="#3f6a3a" {...out()} />
+    <circle cx={48} cy={20} r={16} fill="#4f7d4a" {...out()} />
+    <circle cx={32} cy={9} r={17} fill="#5e9457" {...out()} />
+    <circle cx={32} cy={30} r={15} fill="#3f6a3a" stroke="none" />
+    <circle cx={24} cy={16} r={9} fill="#74ac62" stroke="none" />
+    <circle cx={44} cy={30} r={8} fill="#74ac62" stroke="none" />
+    {/* golden fruit — legendary */}
+    {[
+      [20, 24],
+      [42, 16],
+      [34, 34],
+    ].map(([x, y], i) => (
+      <circle key={i} cx={x} cy={y} r={4} fill="#e2b13c" stroke={INK} strokeWidth={2} />
+    ))}
+    <ellipse cx={30} cy={61} rx={19} ry={4.4} fill="#6d4a2c" opacity={0.5} />
   </g>
 );
 
@@ -1063,14 +1067,15 @@ export const SPRITES: Record<string, JSX.Element> = {
   log_pile,
   bird_feeder,
   // traders + packages
-  trader_postman,
-  trader_peddler,
-  trader_night_market,
-  trader_wizard,
+  // magic seeds + the Gnome (replaces the four traders)
+  gnome,
+  magic_seed,
+  form_seedling,
+  form_sapling,
+  form_tree,
+  form_huge_tree,
   pkg_parcel,
-  pkg_crate,
   pkg_box,
-  pkg_chest,
   // cosmetics
   otter_pond_ornament,
   hornbill_perch,

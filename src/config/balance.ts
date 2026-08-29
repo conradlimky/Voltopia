@@ -198,31 +198,134 @@ export const FIRST_RECORD_BONUS: Record<Rarity, number> = {
 export const STARTING_COINS = 150;
 
 /* ═════════════════════════════════════════════════════════════════════════
-   TRADERS & PACKAGES
+   MAGIC SEEDS — the reworked reward system (replaces traders/packages)
    ═══════════════════════════════════════════════════════════════════════ */
 
-export type TraderTier = 'postman' | 'peddler' | 'night_market' | 'wizard';
+/**
+ * One deliverer now: the Gnome brings a MAGIC SEED whenever a real-world
+ * action is verified. The seed's RARITY is the "tier" the old traders used
+ * to encode — common / rare / epic / legendary — set by which action earned
+ * it. The player grows the seed themselves (hold-to-water mini-game); the
+ * grown FORM decides the loot. Seed rarity biases which form it reaches.
+ */
+export type SeedRarity = 'common' | 'rare' | 'epic' | 'legendary';
+export const SEED_RARITIES: SeedRarity[] = ['common', 'rare', 'epic', 'legendary'];
 
-export const PACKAGE_LOOT: Record<TraderTier, Array<{ item: string; p: number }>> = {
-  postman:      [{ item: 'base_seed', p: 0.60 }, { item: 'coins', p: 0.30 },
-                 { item: 'common_object', p: 0.10 }],
-  peddler:      [{ item: 'uncommon_seed', p: 0.55 }, { item: 'object', p: 0.30 },
-                 { item: 'cosmetic', p: 0.15 }],
-  night_market: [{ item: 'rare_seed', p: 0.98 }, { item: 'legendary_seed', p: 0.02 }],
-  wizard:       [{ item: 'legendary_seed', p: 1.00 }],
+/** Grown forms, worst → best. Higher forms give better + more numerous loot. */
+export type GrownForm = 'seedling' | 'sapling' | 'tree' | 'huge_tree';
+export const GROWN_FORMS: GrownForm[] = ['seedling', 'sapling', 'tree', 'huge_tree'];
+
+/**
+ * Form odds by seed rarity. Each seed rarity centres on its "own" form but
+ * can drift up or down — a common magic seed usually sprouts a seedling but
+ * might luck into a sapling; a legendary almost always reaches a huge tree.
+ * Rows must sum to 1.
+ */
+export const FORM_ODDS: Record<SeedRarity, Record<GrownForm, number>> = {
+  common:    { seedling: 0.70, sapling: 0.24, tree: 0.05, huge_tree: 0.01 },
+  rare:      { seedling: 0.22, sapling: 0.56, tree: 0.19, huge_tree: 0.03 },
+  epic:      { seedling: 0.05, sapling: 0.25, tree: 0.55, huge_tree: 0.15 },
+  legendary: { seedling: 0.01, sapling: 0.09, tree: 0.40, huge_tree: 0.50 },
 };
-// Legendary seeds: guaranteed from the Wizard (benchmark quests, ~monthly per
-// billing period), plus a 2% Night Market drop as the "very unlikely" path.
+
+/**
+ * Loot pools by grown FORM. `rolls` = how many independent draws the form
+ * pays out (higher forms pay more, and repeats stack). A roll picks one entry
+ * weighted by p. Seed-item entries yield a REAL plant seed of that rarity.
+ */
+export interface FormLoot {
+  rolls: number;
+  pool: Array<{ item: string; p: number }>;
+}
+export const FORM_LOOT: Record<GrownForm, FormLoot> = {
+  seedling: {
+    rolls: 1,
+    pool: [
+      { item: 'base_seed', p: 0.55 },
+      { item: 'coins_small', p: 0.35 },
+      { item: 'common_object', p: 0.10 },
+    ],
+  },
+  sapling: {
+    rolls: 1,
+    pool: [
+      { item: 'uncommon_seed', p: 0.55 },
+      { item: 'object', p: 0.25 },
+      { item: 'coins_med', p: 0.12 },
+      { item: 'cosmetic', p: 0.08 },
+    ],
+  },
+  tree: {
+    rolls: 2, // epic form: likelihood of multiple rewards
+    pool: [
+      { item: 'rare_seed', p: 0.50 },
+      { item: 'object', p: 0.22 },
+      { item: 'cosmetic', p: 0.16 },
+      { item: 'coins_big', p: 0.12 },
+    ],
+  },
+  huge_tree: {
+    rolls: 3, // legendary form: high likelihood of multiple rewards
+    pool: [
+      { item: 'legendary_seed', p: 0.42 },
+      { item: 'rare_seed', p: 0.28 },
+      { item: 'cosmetic', p: 0.18 },
+      { item: 'coins_big', p: 0.12 },
+    ],
+  },
+};
+
+/** Coin bands referenced by the loot pools. */
+export const LOOT_COINS = {
+  coins_small: { min: 10, max: 25 },
+  coins_med: { min: 25, max: 50 },
+  coins_big: { min: 60, max: 120 },
+} as const;
+
+/**
+ * Hold-to-water mini-game. The seed accrues "growth" while the player holds
+ * the watering can; releasing pauses it. Reaching a form's threshold locks it
+ * in as the FLOOR — you keep watering to gamble upward, but the FORM_ODDS
+ * ceiling for the seed's rarity caps how high it can realistically go.
+ */
+export const GROW_GAME = {
+  /** Growth points needed to reach each form (cumulative). */
+  formThreshold: { seedling: 100, sapling: 240, tree: 430, huge_tree: 680 } as Record<GrownForm, number>,
+  /** Growth points added per second of holding the can. */
+  pointsPerSecond: 120,
+  /** Small idle drain when NOT holding, so it feels like effort. */
+  idleDrainPerSecond: 14,
+  /** The can must fill from this reservoir; refills between holds. */
+  canCapacityMs: 2600,
+  canRefillMs: 1400,
+};
+
+/** Which seed rarity each source grants. */
+export const MAGIC_SEED_BY_EVIDENCE: Record<EvidenceTier, SeedRarity> = {
+  1: 'common', // declared
+  2: 'common', // photo
+  3: 'rare',   // paired capture / timer
+  4: 'epic',   // peer confirmed (P1)
+};
+
+/** Benchmark bill/label missions grant the top tiers. */
+export const MAGIC_SEED_BY_BENCHMARK: Record<keyof typeof BENCHMARK_QUEST_COINS, SeedRarity> = {
+  water_under_130L: 'legendary',
+  electricity_under_average: 'legendary',
+  appliance_4_ticks: 'epic',
+  fitting_2_ticks: 'epic',
+};
+
+/** First record of a common creature still gifts a starter magic seed. */
+export const MAGIC_SEED_BY_FIRST_RECORD: Partial<Record<Rarity, SeedRarity>> = {
+  common: 'common',
+};
 
 export const PACKAGE_CAPS = {
   maxPerDayFromDailyQuests: 3,
   onePerQuestPerDay: true,
   benchmarkOncePerBillingPeriod: true,
 } as const;
-
-export const OPENING_ANIMATION_MS: Record<TraderTier, number> = {
-  postman: 1500, peddler: 3000, night_market: 4000, wizard: 6000,
-};
 
 /* ═════════════════════════════════════════════════════════════════════════
    MEASUREMENT  — this is what the rubric scores, not the quest count
@@ -270,10 +373,6 @@ export const EVIDENCE_MULTIPLIER: Record<EvidenceTier, number> = {
   2: 1.25,  // single live-camera photo
   3: 1.6,   // paired capture or completed timer
   4: 2.0,   // peer confirmed
-};
-
-export const TRADER_BY_EVIDENCE: Record<EvidenceTier, TraderTier> = {
-  1: 'postman', 2: 'postman', 3: 'peddler', 4: 'night_market',
 };
 
 /* ═════════════════════════════════════════════════════════════════════════
@@ -357,20 +456,63 @@ export const PAIRED_CAPTURE = {
 /** dHash duplicate rejection: Hamming distance ≤ this = same photo reused. */
 export const DHASH_DUPLICATE_DISTANCE = 10;
 
+/* ═════════════════════════════════════════════════════════════════════════
+   OCR VERIFICATION  — Tesseract.js, fully on-device
+   ═══════════════════════════════════════════════════════════════════════ */
+
 /**
- * Benchmark quest → trader tier (scheme §10/§11): the two bill quests summon
- * the Wizard; the two label quests summon the Night Market.
+ * Some photo missions can be OCR-verified from the live frame: read the digits
+ * inside an aim box and check them. This runs entirely on-device (self-hosted
+ * WASM + model in /public/tess) so the "nothing leaves the phone" promise
+ * holds. OCR UPGRADES a photo to auto-verified; a miss never blocks — the
+ * player can still submit as a declared photo (evidence scales, never gates).
  */
-export const BENCHMARK_TRADER: Record<keyof typeof BENCHMARK_QUEST_COINS, TraderTier> = {
-  water_under_130L: 'wizard',
-  electricity_under_average: 'wizard',
-  appliance_4_ticks: 'night_market',
-  fitting_2_ticks: 'night_market',
+export const OCR = {
+  workerPath: '/tess/worker.min.js',
+  corePath: '/tess/', // tesseract-core-*.wasm.js live here
+  langPath: '/tess/', // eng.traineddata.gz
+  lang: 'eng',
+  /** Only these characters are considered — digits + the degree/temp glyphs. */
+  charWhitelist: '0123456789.°CF',
+  /** Fraction of the frame the aim box covers (centered). */
+  aimBox: { w: 0.6, h: 0.34 },
 };
 
-/** Scheme §11: first record of a common creature summons the Postman. */
-export const FIRST_RECORD_TRADER: Partial<Record<Rarity, TraderTier>> = {
-  common: 'postman',
+/**
+ * Per-mission OCR rule: a regex over the OCR text and a predicate on the first
+ * captured number. `null` here means the mission is photo-only (no OCR check).
+ */
+export interface OcrRule {
+  /** Grab the first integer/decimal in the text. */
+  extract: RegExp;
+  /** Passes when the number satisfies this. */
+  ok: (n: number) => boolean;
+  hint: string;
+}
+export const OCR_RULES: Record<string, OcrRule | null> = {
+  // aircon must read 25°C or higher
+  aircon_25: { extract: /(\d{2})/, ok: (n) => n >= 25 && n <= 32, hint: 'Point at the thermostat — it must read 25°C or higher.' },
+  // efficiency labels: tick rating
+  appliance_4_ticks: { extract: /(\d)/, ok: (n) => n >= 4, hint: 'Frame the energy label — 4 ticks or more.' },
+  fitting_2_ticks: { extract: /(\d)/, ok: (n) => n >= 2, hint: 'Frame the water label — 2 ticks or more.' },
+};
+
+/* ═════════════════════════════════════════════════════════════════════════
+   SHOWER MISSION  — the 5-minute timer intervention
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/**
+ * The timer IS the intervention (real-time feedback cut consumption 22% in
+ * Tiefenbeck 2018), not a verification gate. Start it, keep a short shower,
+ * and the bird bath drains as a kingfisher swims below the countdown.
+ * Completing it grants a rare magic seed.
+ */
+export const SHOWER = {
+  durationSec: 5 * 60,
+  reward: 'rare' as SeedRarity,
+  coins: 40,
+  /** Grace: still counts as complete if stopped within this of the end. */
+  graceSec: 15,
 };
 
 /** Starter kit (§19). Species ids refer to src/config/content.ts. */

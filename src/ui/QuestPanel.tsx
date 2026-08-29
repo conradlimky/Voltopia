@@ -10,12 +10,14 @@ import {
   DAILY_QUEST_COINS,
   BENCHMARK_QUEST_COINS,
   EVIDENCE_MULTIPLIER,
+  MAGIC_SEED_BY_EVIDENCE,
   NATIONAL_REFERENCE,
   PACKAGE_CAPS,
-  TRADER_BY_EVIDENCE,
   type EvidenceTier,
 } from '../config/balance';
-import { BENCHMARK_QUESTS, DAILY_QUESTS, TRADERS } from '../config/content';
+import { SHOWER } from '../config/balance';
+import { BENCHMARK_QUESTS, DAILY_QUESTS, MAGIC_SEED_RARITY, SHOWER_MISSION } from '../config/content';
+import { ShowerTimer } from './ShowerTimer';
 import { dayOf, periodOf } from '../engine/clock';
 import { isDoneThisPeriod } from '../engine/quests';
 import { CameraCapture } from '../capture/CameraCapture';
@@ -45,7 +47,7 @@ export function QuestPanel() {
           {doneCount} of {DAILY_QUESTS.filter((q) => !q.auto).length} today
         </span>
         <span className="text-[11px] font-semibold opacity-60">
-          Parcels today: {game.quests.packagesDay === today ? game.quests.packagesFromDailies : 0}/
+          Magic seeds today: {game.quests.packagesDay === today ? game.quests.packagesFromDailies : 0}/
           {PACKAGE_CAPS.maxPerDayFromDailyQuests}
         </span>
       </div>
@@ -94,12 +96,13 @@ export function QuestPanel() {
                 </div>
                 {!q.auto && (
                   <div className="flex shrink-0 flex-col items-center">
-                    <Sprite
-                      id={TRADERS[TRADER_BY_EVIDENCE[(completion?.tier ?? Math.max(...q.tiers)) as EvidenceTier]].packageArt}
-                      size={38}
+                    <span
                       className={done ? undefined : 'opacity-70'}
-                    />
-                    {done && <span className="text-[9px] font-bold text-leaf-deep">sent!</span>}
+                      style={{ filter: `drop-shadow(0 0 5px ${MAGIC_SEED_RARITY[MAGIC_SEED_BY_EVIDENCE[(completion?.tier ?? Math.max(...q.tiers)) as EvidenceTier]].glow})` }}
+                    >
+                      <Sprite id="magic_seed" size={34} />
+                    </span>
+                    {done && <span className="text-[9px] font-bold text-leaf-deep">grown!</span>}
                   </div>
                 )}
                 {done && q.auto && <Sprite id="icon_check" size={24} />}
@@ -109,14 +112,19 @@ export function QuestPanel() {
         })}
       </div>
 
-      {/* stronger evidence, better parcel */}
+      {/* the live-timer shower mission */}
+      <div className="mt-2">
+        <ShowerCard />
+      </div>
+
+      {/* stronger evidence, better magic seed */}
       <Card className="mt-3">
-        <div className="text-sm font-bold">Stronger evidence, better parcel</div>
+        <div className="text-sm font-bold">Stronger evidence, better magic seed</div>
         <div className="mt-2 grid grid-cols-4 gap-1.5 text-center">
-          <EvidenceCell label="1 · Declared" sub="parcel" tone="tan" art="pkg_parcel" />
-          <EvidenceCell label="2 · Photo" sub="parcel" tone="blue" art="pkg_parcel" />
-          <EvidenceCell label="3 · Paired" sub="crate" tone="gold" art="pkg_crate" />
-          <EvidenceCell label="4 · Peer" sub="soon" tone="dashed" art="pkg_box" />
+          <EvidenceCell label="1 · Declared" sub="common" tone="tan" rarity="common" />
+          <EvidenceCell label="2 · Photo" sub="common" tone="blue" rarity="common" />
+          <EvidenceCell label="3 · Paired" sub="rare" tone="gold" rarity="rare" />
+          <EvidenceCell label="4 · Peer" sub="epic" tone="dashed" rarity="epic" />
         </div>
       </Card>
 
@@ -137,7 +145,7 @@ export function QuestPanel() {
                   <div className="text-sm font-bold">{q.name}</div>
                   <div className="text-[10px] opacity-50">{q.benchmark}</div>
                 </div>
-                {done ? <Sprite id="icon_check" size={26} /> : <Sprite id="pkg_box" size={36} className="opacity-80" />}
+                {done ? <Sprite id="icon_check" size={26} /> : <Sprite id="magic_seed" size={30} className="opacity-80" />}
               </div>
               {done ? (
                 <p className="mt-1.5 text-xs font-semibold text-leaf-deep">Done this period.</p>
@@ -160,6 +168,7 @@ export function QuestPanel() {
         <CameraCapture
           mode={capture.kind === 'daily' && capture.tier === 3 ? 'paired' : 'single'}
           title={capture.kind === 'label' ? 'Efficiency label' : DAILY_QUESTS.find((q) => q.id === capture.questId)!.name}
+          ocrMissionId={capture.questId}
           onDone={(result) => {
             setCapture(null);
             if (!result) return;
@@ -185,13 +194,62 @@ function Chip({ children, tone = 'tan' }: { children: React.ReactNode; tone?: st
   );
 }
 
-function EvidenceCell({ label, sub, tone, art }: { label: string; sub: string; tone: string; art: string }) {
+function ShowerCard() {
+  const game = useStore((s) => s.game);
+  const now = useStore((s) => s.now);
+  const startShower_ = useStore((s) => s.startShower_);
+  const [open, setOpen] = useState(false);
+
+  const running = game.shower.startedAt !== null;
+  const doneToday = game.shower.lastDoneDay === dayOf(now);
+
+  return (
+    <>
+      <Card className="border-pond/50 bg-pond-pale/30">
+        <div className="flex items-center gap-3">
+          <span className="border-ink bg-cream flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2">
+            <Sprite id={SHOWER_MISSION.icon} size={30} />
+          </span>
+          <div className="flex-1">
+            <div className="text-sm font-bold">{SHOWER_MISSION.name}</div>
+            <div className="text-[10px] opacity-50">{SHOWER_MISSION.guideline}</div>
+          </div>
+          <span className="opacity-80" style={{ filter: `drop-shadow(0 0 5px ${MAGIC_SEED_RARITY.rare.glow})` }}>
+            <Sprite id="magic_seed" size={30} />
+          </span>
+        </div>
+        {doneToday ? (
+          <p className="text-leaf-deep mt-1.5 text-xs font-semibold">Done today — nice and quick.</p>
+        ) : (
+          <div className="mt-2">
+            <TierBtn
+              tone="blue"
+              onClick={() => {
+                if (!running) startShower_();
+                setOpen(true);
+              }}
+            >
+              <Sprite id="icon_shower" size={14} /> {running ? 'Resume timer' : `Start ${SHOWER.durationSec / 60}-min timer`} · <Coin n={SHOWER.coins} /> + rare seed
+            </TierBtn>
+          </div>
+        )}
+      </Card>
+      {open && <ShowerTimer onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+function EvidenceCell({ label, sub, tone, rarity }: { label: string; sub: string; tone: string; rarity: keyof typeof MAGIC_SEED_RARITY }) {
   const bg = { tan: 'bg-cream border-ink/20', blue: 'bg-pond-pale border-ink/20', gold: 'bg-sun/35 border-ink/25', dashed: 'border-dashed border-ink/25' }[tone];
   return (
     <div className={`rounded-xl border-2 p-1.5 ${bg}`}>
       <div className="text-[9px] leading-3 font-bold">{label}</div>
-      <Sprite id={art} size={22} className={tone === 'dashed' ? 'opacity-40' : undefined} />
-      <div className="text-[8px] opacity-60">{sub}</div>
+      <span style={{ filter: `drop-shadow(0 0 4px ${MAGIC_SEED_RARITY[rarity].glow})` }}>
+        <Sprite id="magic_seed" size={22} className={tone === 'dashed' ? 'opacity-40' : undefined} />
+      </span>
+      <div className="text-[8px] font-bold" style={{ color: MAGIC_SEED_RARITY[rarity].color }}>
+        {sub}
+      </div>
     </div>
   );
 }
@@ -318,7 +376,7 @@ function WaterBillCard() {
           <div className="text-sm font-bold">{q.name}</div>
           <div className="text-[10px] opacity-50">{q.benchmark}</div>
         </div>
-        {done ? <Sprite id="icon_check" size={26} /> : <Sprite id="pkg_chest" size={38} className="opacity-85" />}
+        {done ? <Sprite id="icon_check" size={26} /> : <Sprite id="magic_seed" size={32} className="opacity-85" />}
       </div>
       {done ? (
         <p className="mt-1.5 text-xs font-semibold text-leaf-deep">Submitted this period ({periodOf(now)}).</p>
@@ -379,7 +437,7 @@ function ElectricityBillCard() {
             {q.benchmark} — {flat}: {avg} kWh
           </div>
         </div>
-        {done ? <Sprite id="icon_check" size={26} /> : <Sprite id="pkg_chest" size={38} className="opacity-85" />}
+        {done ? <Sprite id="icon_check" size={26} /> : <Sprite id="magic_seed" size={32} className="opacity-85" />}
       </div>
       {done ? (
         <p className="mt-1.5 text-xs font-semibold text-leaf-deep">Submitted this period ({periodOf(now)}).</p>

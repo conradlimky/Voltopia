@@ -41,12 +41,12 @@ const STEPS: Step[] = [
   },
   {
     text: () =>
-      'That tree button up there holds every tab — Shop, Missions, Inventory, Parcels, Social, and the Field Guide, where your recorded creatures live. Everything is in the tree. Sensible, if you ask me.',
+      'That tree button up there holds every tab — Shop, Missions, Inventory, Magic Seeds, Social, and the Field Guide, where your recorded creatures live. Everything is in the tree. Sensible, if you ask me.',
     point: 'tabs',
   },
   {
     text: () =>
-      'Coins come from Missions — real things you do out there, like fans instead of aircon. Do one and a trader leaves a Parcel at the door. Rare seeds ONLY come from parcels. No, you cannot buy them. I checked.',
+      'Coins come from Missions — real things you do out there, like fans instead of aircon. Do one and the Gnome leaves a magic seed. Grow it in the Magic Seeds tab and the bigger it sprouts, the better the loot. Rare seeds ONLY come this way. No buying them. I checked.',
   },
   {
     text: (n) =>

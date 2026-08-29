@@ -5,7 +5,7 @@
  * ever advanced by a timer: state changes only through the pure functions in
  * this folder, above all `catchUp(state, now)`.
  */
-import type { Baseline, EvidenceTier, Rarity, SlotType, TraderTier } from '../config/balance';
+import type { Baseline, EvidenceTier, GrownForm, Rarity, SeedRarity, SlotType } from '../config/balance';
 
 export type PlantStage = 'seed' | 'sprout' | 'growing' | 'mature';
 
@@ -61,9 +61,10 @@ export interface GuideEntry {
   mementoEarned?: boolean;
 }
 
-export interface PackageInstance {
+/** A magic seed waiting in the Magic Seed tab to be grown. */
+export interface MagicSeedInstance {
   id: string;
-  tier: TraderTier;
+  rarity: SeedRarity;
   arrivedAt: number;
   source: string;
 }
@@ -83,8 +84,16 @@ export interface BillSubmission {
 
 export interface LogEvent {
   at: number;
-  kind: 'sighting' | 'visit' | 'record' | 'trader' | 'quest' | 'dormant' | 'info';
+  kind: 'sighting' | 'visit' | 'record' | 'seed' | 'quest' | 'dormant' | 'info';
   text: string;
+}
+
+/** The live 5-minute shower timer (a real-time intervention, not stored ticks). */
+export interface ShowerState {
+  /** Game-time ms the timer was started, or null when idle. */
+  startedAt: number | null;
+  /** Last completion's game-time day, for the once-per-day cap. */
+  lastDoneDay?: string;
 }
 
 export interface GameState {
@@ -112,7 +121,9 @@ export interface GameState {
     benchmarks: Partial<Record<string, { lastPeriod: string; submissions: BillSubmission[] }>>;
   };
   baseline: Baseline | null;
-  packages: PackageInstance[];
+  /** Magic seeds waiting to be grown (replaces the old package queue). */
+  magicSeeds: MagicSeedInstance[];
+  shower: ShowerState;
   /** dHash hex strings of accepted photo evidence (duplicate rejection). */
   photoHashes: string[];
   log: LogEvent[];
@@ -123,10 +134,16 @@ export interface GameState {
   tutorialDone: boolean;
 }
 
-/** Anything a package can contain, resolved (for the reveal screen). */
+/** One resolved reward from growing a magic seed. */
 export interface LootResult {
   kind: 'seed' | 'coins' | 'object' | 'cosmetic';
   id?: string; // species / cosmetic id
   amount?: number; // coins
   rarity?: Rarity;
+}
+
+/** The full outcome of growing one magic seed. */
+export interface GrowResult {
+  form: GrownForm;
+  rewards: LootResult[];
 }

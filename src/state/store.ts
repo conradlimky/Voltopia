@@ -29,14 +29,18 @@ import { recordVisitor, type RecordResult } from '../engine/guide';
 import { newGame, SAVE_VERSION } from '../engine/newGame';
 import { waterAllPlan, waterPlant } from '../engine/plants';
 import {
+  cancelShower,
   completeDaily,
+  finishShower,
+  startShower,
   submitElectricityBill,
   submitLabelPhoto,
   submitWaterBill,
   type QuestResult,
 } from '../engine/quests';
-import { openPackage } from '../engine/traders';
-import type { GameState, LootResult, PackageInstance } from '../engine/types';
+import { growMagicSeed } from '../engine/magicSeeds';
+import type { GameState, GrowResult, MagicSeedInstance } from '../engine/types';
+import type { GrownForm, SeedRarity } from '../config/balance';
 
 const SAVE_KEY = 'voltopia-save';
 
@@ -77,11 +81,13 @@ export type Placement =
   | { kind: 'seed'; speciesId: string }
   | { kind: 'shelf'; itemId: string; speciesId: string; isPlant: boolean };
 
-export type Panel = 'inventory' | 'parcels' | 'guide' | 'quests' | 'shop' | 'social' | null;
+export type Panel = 'inventory' | 'magicseeds' | 'guide' | 'quests' | 'shop' | 'social' | null;
 
-export interface OpeningFlow {
-  pkg: PackageInstance;
-  loot: LootResult;
+/** The grow-a-magic-seed mini-game flow. */
+export interface GrowingFlow {
+  seed: MagicSeedInstance;
+  /** Live growth points accrued this session (UI-owned, not persisted). */
+  result?: GrowResult; // set once grown, drives the reveal
 }
 
 interface Store {
@@ -91,8 +97,9 @@ interface Store {
   panel: Panel;
   placement: Placement | null;
   record: RecordResult['recorded'] | null;
-  opening: OpeningFlow | null;
-  traderBanner: { tier: B.TraderTier; at: number } | null;
+  /** The magic seed currently being grown (mini-game), and its outcome. */
+  growing: GrowingFlow | null;
+  seedBanner: { rarity: SeedRarity; at: number } | null;
   devOpen: boolean;
   /** Water-all confirmation (opened by long-press / shift-click on a plant). */
   waterAllOpen: boolean;
@@ -122,9 +129,15 @@ interface Store {
   submitWater_: (input: { cubicMetres: number; householdSize: number; days: number }) => QuestResult;
   submitElectricity_: (input: { kwh: number; flatType: string }) => QuestResult;
   submitLabel_: (questId: 'appliance_4_ticks' | 'fitting_2_ticks', hash: string) => QuestResult;
-  openPackage_: (pkgId: string) => void;
-  closeOpening: () => void;
-  clearTraderBanner: () => void;
+  // magic seeds
+  startGrowing: (seedId: string) => void;
+  finishGrowing: (reached: GrownForm) => void;
+  closeGrowing: () => void;
+  clearSeedBanner: () => void;
+  // shower mission
+  startShower_: () => void;
+  cancelShower_: () => void;
+  finishShower_: () => QuestResult;
   setProfile: (patch: Partial<GameState['profile']>) => void;
   setWaterAllOpen: (open: boolean) => void;
   /** Munchkin-cat intro: mark finished (persisted). */
@@ -136,7 +149,7 @@ interface Store {
   devCoins: (n: number) => void;
   devSpawn: (creatureId: string) => void;
   devGrow: () => void;
-  devTrader: (tier: B.TraderTier) => void;
+  devMagicSeed: (rarity: SeedRarity) => void;
   devShowcase_: () => void;
   devAllSeeds_: () => void;
   devReset: () => void;
@@ -160,11 +173,11 @@ export const useStore = create<Store>((set, get) => {
     setTimeout(() => get().dismissToast(t.id), B.TOAST_MS);
   };
 
-  /** Watch for freshly granted packages → trader arrival banner. */
-  const bannerForNewPackages = (before: GameState, after: GameState) => {
-    if (after.packages.length > before.packages.length) {
-      const pkg = after.packages[after.packages.length - 1];
-      set({ traderBanner: { tier: pkg.tier, at: Date.now() } });
+  /** Watch for a freshly delivered magic seed → Gnome banner. */
+  const bannerForNewSeeds = (before: GameState, after: GameState) => {
+    if (after.magicSeeds.length > before.magicSeeds.length) {
+      const seed = after.magicSeeds[after.magicSeeds.length - 1];
+      set({ seedBanner: { rarity: seed.rarity, at: Date.now() } });
     }
   };
 
@@ -199,7 +212,7 @@ export const useStore = create<Store>((set, get) => {
       return false;
     }
     commit(r.state);
-    bannerForNewPackages(before, r.state);
+    bannerForNewSeeds(before, r.state);
     return true;
   };
 
@@ -210,7 +223,7 @@ export const useStore = create<Store>((set, get) => {
     if (r.changed) {
       const before = game;
       commit(r.state);
-      bannerForNewPackages(before, r.state);
+      bannerForNewSeeds(before, r.state);
       emitEvents(r.events);
     } else {
       set({ now });
@@ -224,8 +237,8 @@ export const useStore = create<Store>((set, get) => {
     panel: null,
     placement: null,
     record: null,
-    opening: null,
-    traderBanner: null,
+    growing: null,
+    seedBanner: null,
     devOpen: false,
     waterAllOpen: false,
     loading: true,
@@ -239,8 +252,8 @@ export const useStore = create<Store>((set, get) => {
         panel: null,
         placement: null,
         record: null,
-        opening: null,
-        traderBanner: null,
+        growing: null,
+        seedBanner: null,
         waterAllOpen: false,
         devOpen: false,
         toasts: [],
@@ -305,7 +318,7 @@ export const useStore = create<Store>((set, get) => {
       const r = recordVisitor(before, visitorId, get().now);
       if (!r.recorded) return;
       commit(r.state);
-      bannerForNewPackages(before, r.state);
+      bannerForNewSeeds(before, r.state);
       set({ record: r.recorded });
     },
     closeRecord: () => set({ record: null }),
@@ -328,8 +341,8 @@ export const useStore = create<Store>((set, get) => {
       const r = completeDaily(before, questId, tier, get().now, hash);
       if (r.ok) {
         commit(r.state);
-        bannerForNewPackages(before, r.state);
-        pushToast('icon_check', `+${r.coins} coins${r.packageTier ? ' — a trader is at the gate!' : ''}`);
+        bannerForNewSeeds(before, r.state);
+        pushToast('icon_check', `+${r.coins} coins${r.seedRarity ? ' — the Gnome left a magic seed!' : ''}`);
       } else if (r.error) {
         pushToast('icon_block', r.error);
       }
@@ -340,7 +353,7 @@ export const useStore = create<Store>((set, get) => {
       const r = submitWaterBill(before, input, get().now);
       if (r.ok) {
         commit(r.state);
-        bannerForNewPackages(before, r.state);
+        bannerForNewSeeds(before, r.state);
       } else if (r.error) pushToast('icon_block', r.error);
       return r;
     },
@@ -349,7 +362,7 @@ export const useStore = create<Store>((set, get) => {
       const r = submitElectricityBill(before, input, get().now);
       if (r.ok) {
         commit(r.state);
-        bannerForNewPackages(before, r.state);
+        bannerForNewSeeds(before, r.state);
       } else if (r.error) pushToast('icon_block', r.error);
       return r;
     },
@@ -358,22 +371,45 @@ export const useStore = create<Store>((set, get) => {
       const r = submitLabelPhoto(before, questId, hash, get().now);
       if (r.ok) {
         commit(r.state);
-        bannerForNewPackages(before, r.state);
+        bannerForNewSeeds(before, r.state);
       } else if (r.error) pushToast('icon_block', r.error);
       return r;
     },
 
-    openPackage_: (pkgId) => {
-      const g = get().game;
-      const pkg = g.packages.find((p) => p.id === pkgId);
-      if (!pkg) return;
-      const { state, loot } = openPackage(g, pkgId);
-      if (!loot) return;
-      commit(state);
-      set({ opening: { pkg, loot } });
+    startGrowing: (seedId) => {
+      const seed = get().game.magicSeeds.find((s) => s.id === seedId);
+      if (!seed) return;
+      set({ growing: { seed }, seedBanner: null });
     },
-    closeOpening: () => set({ opening: null }),
-    clearTraderBanner: () => set({ traderBanner: null }),
+    finishGrowing: (reached) => {
+      const flow = get().growing;
+      if (!flow || flow.result) return;
+      const { state, result } = growMagicSeed(get().game, flow.seed.id, reached);
+      if (!result) return;
+      commit(state);
+      set({ growing: { seed: flow.seed, result } });
+    },
+    closeGrowing: () => set({ growing: null }),
+    clearSeedBanner: () => set({ seedBanner: null }),
+
+    startShower_: () => {
+      commit(startShower(get().game, get().now));
+      pushToast('icon_shower', 'Shower timer started — keep it short!');
+    },
+    cancelShower_: () => commit(cancelShower(get().game)),
+    finishShower_: () => {
+      const before = get().game;
+      const r = finishShower(before, get().now);
+      if (r.ok) {
+        commit(r.state);
+        bannerForNewSeeds(before, r.state);
+        pushToast('icon_check', `Nice and quick — +${r.coins} coins & a rare magic seed!`);
+      } else if (r.error) {
+        commit(r.state);
+        pushToast('icon_block', r.error);
+      }
+      return r;
+    },
     setProfile: (patch) => {
       const g = get().game;
       commit({ ...g, profile: { ...g.profile, ...patch } });
@@ -407,11 +443,11 @@ export const useStore = create<Store>((set, get) => {
       commit(dev.devInstantGrow(get().game, get().now));
       pushToast('tag_tall', 'All plants mature.');
     },
-    devTrader: (tier) => {
+    devMagicSeed: (rarity) => {
       const before = get().game;
-      const after = dev.devSummonTrader(before, tier, get().now);
+      const after = dev.devGrantMagicSeed(before, rarity, get().now);
       commit(after);
-      bannerForNewPackages(before, after);
+      bannerForNewSeeds(before, after);
     },
     devShowcase_: () => {
       commit(dev.devShowcase(get().game, get().now));

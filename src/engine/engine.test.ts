@@ -21,8 +21,9 @@ import {
   unshelvePlantTo,
 } from './actions';
 import { recordVisitor } from './guide';
-import { completeDaily, submitElectricityBill, submitWaterBill } from './quests';
-import { openPackage } from './traders';
+import { completeDaily, finishShower, startShower, submitElectricityBill, submitWaterBill } from './quests';
+import { growMagicSeed } from './magicSeeds';
+import { SHOWER } from '../config/balance';
 import { correlation, dHash, hammingHex } from '../capture/verification';
 
 const T0 = new Date(2026, 7, 1, 10, 0, 0).getTime(); // 10:00 local, daytime
@@ -273,45 +274,47 @@ describe('recording & first-record rewards', () => {
     expect(cur.visitors.length).toBeGreaterThan(0);
     const v = cur.visitors[0];
     const coinsBefore = cur.coins;
-    const pkgsBefore = cur.packages.length;
+    const seedsBefore = cur.magicSeeds.length;
     const res = recordVisitor(cur, v.id, T0 + day * DAY_MS);
     expect(res.recorded?.firstRecord).toBe(true);
     expect(res.state.coins).toBe(coinsBefore + 50); // common first-record bonus
-    expect(res.state.packages.length).toBe(pkgsBefore + 1); // the Postman
+    expect(res.state.magicSeeds.length).toBe(seedsBefore + 1); // the Gnome's seed
+    expect(res.state.magicSeeds.at(-1)?.rarity).toBe('common');
     expect(res.state.guide[v.creatureId].state).toBe('recorded');
   });
 });
 
 describe('quests — evidence scales, never gates', () => {
-  it('daily quest pays base × evidence multiplier and grants the right trader', () => {
+  it('daily quest pays base × evidence multiplier and grants the right seed rarity', () => {
     const s = base(T0);
     const r = completeDaily(s, 'aircon_25', 3, T0);
     expect(r.ok).toBe(true);
     expect(r.coins).toBe(Math.round(25 * EVIDENCE_MULTIPLIER[3]));
-    expect(r.packageTier).toBe('peddler');
+    expect(r.seedRarity).toBe('rare'); // paired capture → rare magic seed
+    expect(r.state.magicSeeds.at(-1)?.rarity).toBe('rare');
     const again = completeDaily(r.state, 'aircon_25', 1, T0 + 1 * HOUR);
     expect(again.ok).toBe(false); // once per day
   });
 
-  it('caps daily-quest packages at 3/day but still pays coins', () => {
+  it('caps daily-quest magic seeds at 3/day but still pays coins', () => {
     let s = base(T0);
     s = completeDaily(s, 'aircon_25', 1, T0).state;
     s = completeDaily(s, 'fans_not_aircon', 1, T0).state;
     s = completeDaily(s, 'sockets_off', 1, T0).state;
-    expect(s.packages).toHaveLength(3);
+    expect(s.magicSeeds).toHaveLength(3);
     const r4 = completeDaily(s, 'green_transport', 1, T0);
     expect(r4.ok).toBe(true);
     expect(r4.coins).toBe(Math.round(30 * EVIDENCE_MULTIPLIER[1])); // declared pays half
-    expect(r4.state.packages).toHaveLength(3); // capped
+    expect(r4.state.magicSeeds).toHaveLength(3); // capped
   });
 
-  it('water bill: first submission becomes the personal baseline; meeting 130L summons the Wizard', () => {
+  it('water bill: first submission becomes the baseline; meeting 130L grants a legendary seed', () => {
     const s = base(T0);
     const r = submitWaterBill(s, { cubicMetres: 4.2, householdSize: 2, days: 30 }, T0);
     expect(r.ok).toBe(true);
     expect(r.met).toBe(true); // 70 L/person/day
     expect(r.state.baseline?.waterLitresPerPersonPerDay).toBe(70);
-    expect(r.state.packages.at(-1)?.tier).toBe('wizard');
+    expect(r.state.magicSeeds.at(-1)?.rarity).toBe('legendary');
     expect(r.state.coins).toBe(s.coins + 300);
     const again = submitWaterBill(r.state, { cubicMetres: 4, householdSize: 2, days: 30 }, T0 + 1 * DAY_MS);
     expect(again.ok).toBe(false); // once per billing period
@@ -323,21 +326,64 @@ describe('quests — evidence scales, never gates', () => {
     expect(r.ok).toBe(true);
     expect(r.met).toBe(false);
     expect(r.state.coins).toBe(s.coins);
+    expect(r.state.magicSeeds).toHaveLength(0); // no seed when the benchmark isn't met
     expect(r.state.baseline?.electricityKwhPerMonth).toBe(500); // baseline still captured
     expect(r.state.quests.benchmarks.electricity_under_average?.submissions).toHaveLength(1);
   });
 });
 
-describe('packages', () => {
-  it('the Wizard always contains a legendary seed', () => {
+describe('magic seeds', () => {
+  it('a legendary seed grown to a huge tree pays multiple rewards including a legendary plant', () => {
     let s = base(T0);
     s = submitWaterBill(s, { cubicMetres: 4, householdSize: 2, days: 30 }, T0).state;
-    const pkg = s.packages.at(-1)!;
-    const { state, loot } = openPackage(s, pkg.id);
-    expect(loot?.kind).toBe('seed');
-    expect(loot?.rarity).toBe('legendary');
-    const seedCount = Object.entries(state.seeds).filter(([id]) => ['night_jasmine', 'rain_tree'].includes(id));
-    expect(seedCount.some(([, n]) => n >= 1)).toBe(true);
+    const seed = s.magicSeeds.at(-1)!;
+    expect(seed.rarity).toBe('legendary');
+    const { state, result } = growMagicSeed(s, seed.id, 'huge_tree');
+    expect(result).not.toBeNull();
+    expect(result!.form).toBe('huge_tree');
+    expect(result!.rewards.length).toBeGreaterThan(1); // huge tree pays several
+    expect(state.magicSeeds).toHaveLength(0); // consumed
+  });
+
+  it('reward count matches the ROLLED form (seedling/sapling = 1, tree = 2, huge = 3)', () => {
+    let s = base(T0);
+    s = completeDaily(s, 'aircon_25', 1, T0).state; // common seed
+    const seed = s.magicSeeds.at(-1)!;
+    expect(seed.rarity).toBe('common');
+    const { result } = growMagicSeed(s, seed.id, 'seedling');
+    const expected = { seedling: 1, sapling: 1, tree: 2, huge_tree: 3 }[result!.form];
+    expect(result!.rewards).toHaveLength(expected);
+  });
+
+  it('the grown form never drops below what the player reached', () => {
+    let s = base(T0);
+    s = completeDaily(s, 'aircon_25', 3, T0).state; // rare seed
+    const seed = s.magicSeeds.at(-1)!;
+    // Force a huge tree by reaching it; odds re-normalise over >= reached.
+    const { result } = growMagicSeed(s, seed.id, 'huge_tree');
+    expect(result!.form).toBe('huge_tree');
+  });
+});
+
+describe('five-minute shower', () => {
+  it('completes only when the timer runs to the end, granting a rare seed', () => {
+    let s = base(T0);
+    s = startShower(s, T0);
+    expect(s.shower.startedAt).toBe(T0);
+    // Stopping early fails.
+    const early = finishShower(s, T0 + 60_000);
+    expect(early.ok).toBe(false);
+    expect(early.state.shower.startedAt).toBeNull();
+    // Running the full duration succeeds.
+    s = startShower(s, T0);
+    const done = finishShower(s, T0 + SHOWER.durationSec * 1000);
+    expect(done.ok).toBe(true);
+    expect(done.coins).toBe(SHOWER.coins);
+    expect(done.state.magicSeeds.at(-1)?.rarity).toBe('rare');
+    // Once per day.
+    const again = startShower(done.state, T0 + SHOWER.durationSec * 1000 + 1000);
+    const againDone = finishShower(again, T0 + 2 * SHOWER.durationSec * 1000);
+    expect(againDone.ok).toBe(false);
   });
 });
 

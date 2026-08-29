@@ -3,8 +3,8 @@
  * six hours for a hedgehog; everything here fires in under three seconds.
  */
 import { useState } from 'react';
-import { RARITIES, type TraderTier } from '../config/balance';
-import { CREATURES, TRADERS } from '../config/content';
+import { RARITIES, SEED_RARITIES } from '../config/balance';
+import { CREATURES, MAGIC_SEED_RARITY } from '../config/content';
 import { useStore } from '../state/store';
 import { Sprite } from './art';
 
@@ -18,7 +18,7 @@ export function DevPanel() {
   const devCoins = useStore((s) => s.devCoins);
   const devSpawn = useStore((s) => s.devSpawn);
   const devGrow = useStore((s) => s.devGrow);
-  const devTrader = useStore((s) => s.devTrader);
+  const devMagicSeed = useStore((s) => s.devMagicSeed);
   const devShowcase_ = useStore((s) => s.devShowcase_);
   const devAllSeeds_ = useStore((s) => s.devAllSeeds_);
   const devReset = useStore((s) => s.devReset);
@@ -82,10 +82,10 @@ export function DevPanel() {
         <Btn onClick={() => devSpawn(creature)}>Spawn</Btn>
       </Section>
 
-      <Section label="Summon trader">
-        {(Object.keys(TRADERS) as TraderTier[]).map((t) => (
-          <Btn key={t} onClick={() => devTrader(t)} title={TRADERS[t].name}>
-            <Sprite id={TRADERS[t].art} size={22} />
+      <Section label="Magic seed">
+        {SEED_RARITIES.map((r) => (
+          <Btn key={r} onClick={() => devMagicSeed(r)} title={`${MAGIC_SEED_RARITY[r].label} magic seed`}>
+            <Sprite id="magic_seed" size={16} /> {MAGIC_SEED_RARITY[r].label}
           </Btn>
         ))}
       </Section>

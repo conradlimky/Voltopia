@@ -11,7 +11,7 @@
  * ---------------------------------------------------------------------------
  */
 
-import type { EvidenceTier, Rarity, SlotType, TraderTier } from './balance';
+import type { EvidenceTier, GrownForm, Rarity, SeedRarity, SlotType } from './balance';
 
 export const TAGS = [
   'Bright',
@@ -220,23 +220,39 @@ export const BENCHMARK_QUESTS: BenchmarkQuestDef[] = [
   { id: 'fitting_2_ticks', name: 'Fitting rated 2 ticks or more', benchmark: 'Water Efficiency Labelling Scheme', icon: 'icon_tap', kind: 'label_photo' },
 ];
 
+/** The live-timer shower mission (its own kind — a real-time intervention). */
+export const SHOWER_MISSION = {
+  id: 'five_min_shower' as const,
+  name: 'Five-minute shower',
+  guideline: 'Real-time feedback cuts use ~22% (Tiefenbeck 2018)',
+  icon: 'icon_shower',
+};
+
 /* ═══════════════════════════════════════════════════════════════════════
-   TRADERS — scheme §11. The trader tells you the tier before you open.
+   MAGIC SEEDS — the Gnome delivers them; the player grows them for loot.
    ═══════════════════════════════════════════════════════════════════════ */
 
-export interface TraderDef {
-  tier: TraderTier;
-  name: string;
-  art: string;
-  packageArt: string;
-  arrival: string;
-}
+/** The single deliverer. */
+export const GNOME = {
+  name: 'The Garden Gnome',
+  art: 'gnome',
+  arrival: 'A little clay gnome trundles up the path and leaves a glowing magic seed.',
+};
 
-export const TRADERS: Record<TraderTier, TraderDef> = {
-  postman: { tier: 'postman', name: 'The Postman', art: 'trader_postman', packageArt: 'pkg_parcel', arrival: 'A bicycle bell — the Postman drops a paper parcel at the gate.' },
-  peddler: { tier: 'peddler', name: 'The Peddler', art: 'trader_peddler', packageArt: 'pkg_crate', arrival: 'A handcart trundles up. The Peddler unloads a cloth-wrapped crate.' },
-  night_market: { tier: 'night_market', name: 'The Night Market Auntie', art: 'trader_night_market', packageArt: 'pkg_box', arrival: 'Lanterns flicker on at your gate. The Night Market Auntie presents a box.' },
-  wizard: { tier: 'wizard', name: 'The Wizard', art: 'trader_wizard', packageArt: 'pkg_chest', arrival: 'The sky dims. A staff taps the path — a sealed chest appears in a puff.' },
+/** Per-rarity magic-seed presentation (the "which tier" cue, before growing). */
+export const MAGIC_SEED_RARITY: Record<SeedRarity, { label: string; color: string; glow: string }> = {
+  common: { label: 'Common', color: '#7d9c52', glow: 'rgba(125,156,82,0.55)' },
+  rare: { label: 'Rare', color: '#6fa8a0', glow: 'rgba(111,168,160,0.6)' },
+  epic: { label: 'Epic', color: '#9c8ade', glow: 'rgba(156,138,222,0.65)' },
+  legendary: { label: 'Legendary', color: '#e2b13c', glow: 'rgba(226,177,60,0.75)' },
+};
+
+/** Grown-form presentation for the sprout mini-game + reveal. */
+export const GROWN_FORM_DEF: Record<GrownForm, { name: string; art: string; tierLabel: string }> = {
+  seedling: { name: 'Seedling', art: 'form_seedling', tierLabel: 'common rewards' },
+  sapling: { name: 'Sapling', art: 'form_sapling', tierLabel: 'rare rewards' },
+  tree: { name: 'Tree', art: 'form_tree', tierLabel: 'epic rewards · often several' },
+  huge_tree: { name: 'Huge Tree', art: 'form_huge_tree', tierLabel: 'legendary rewards · often several' },
 };
 
 /* ═══════════════════════════════════════════════════════════════════════

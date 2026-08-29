@@ -58,7 +58,7 @@ export function HUD() {
             <MenuButton label="Shop" icon="icon_seedpack" onClick={() => open('shop')} />
             <MenuButton label="Missions" icon="icon_quests" badge={missionsLeft || undefined} onClick={() => open('quests')} />
             <MenuButton label="Inventory" icon="icon_bag" onClick={() => open('inventory')} />
-            <MenuButton label="Parcels" icon="pkg_parcel" badge={game.packages.length || undefined} onClick={() => open('parcels')} />
+            <MenuButton label="Magic Seeds" icon="magic_seed" badge={game.magicSeeds.length || undefined} onClick={() => open('magicseeds')} />
             <MenuButton label="Field Guide" icon="icon_book" onClick={() => open('guide')} />
             <MenuButton label="Social" icon="icon_social" onClick={() => open('social')} />
           </div>

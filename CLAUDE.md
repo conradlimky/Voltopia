@@ -23,7 +23,24 @@
 - Watering: TAP a plant waters it (pour animation); when watering does
   nothing, tap inspects instead. LONG-PRESS or shift-click a plant opens the
   Water-all confirmation. There is no standalone water-all button.
-- Parcels live in the Parcels tab (chest slots), not in the scene.
+- Rewards are MAGIC SEEDS, not parcels. One deliverer: the Garden Gnome
+  (src/ui/art.tsx `gnome`). Mission tier → seed rarity (common/rare/epic/
+  legendary) in balance.ts (MAGIC_SEED_BY_*). Seeds wait in the "Magic Seeds"
+  tab; growing them is a hold-to-water mini-game (src/ui/GnomeLayer.tsx) whose
+  reached FORM (seedling/sapling/tree/huge_tree, FORM_ODDS biased by rarity)
+  decides loot from FORM_LOOT (tree/huge pay multiple rewards). The grow loop
+  uses setInterval, NOT requestAnimationFrame (rAF pauses when the tab is
+  hidden). Engine: src/engine/magicSeeds.ts. The four old traders are gone.
+- OCR mission verification is Tesseract.js, fully on-device, self-hosted from
+  /public/tess (worker + wasm + eng model — do not delete). Rules live in
+  balance.ts OCR_RULES; it UPGRADES a photo to auto-verified and never gates
+  (falls back to declared photo). tesseract.js is dynamically imported so a
+  load failure can't block boot.
+- The 5-minute shower is a live game-time timer (src/ui/ShowerTimer.tsx): a
+  bird bath drains as a kingfisher swims; finishing grants a rare magic seed.
+  The timer IS the intervention, not a gate. Dev ×100 makes it demo-able.
+- Clicking an empty garden slot suggests plantable seeds/shelved items that
+  fit that slot type (SlotPopover in GardenScene).
 - The Tabs tree button is ICON-ONLY (no label). Munchkin the munchkin cat is
   every garden's starting animal: resident on the veranda (tappable chatter),
   default avatar/companion, and the voice of the one-time tutorial

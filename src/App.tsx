@@ -6,7 +6,7 @@ import { LoadingScreen } from './ui/LoadingScreen';
 import { Panels } from './ui/Panels';
 import { RecordModal } from './ui/RecordModal';
 import { Toasts } from './ui/Toasts';
-import { TraderLayer } from './ui/TraderLayer';
+import { GnomeLayer } from './ui/GnomeLayer';
 import { Tutorial } from './ui/Tutorial';
 import { DevPanel } from './ui/DevPanel';
 
@@ -51,7 +51,7 @@ export default function App() {
         <HUD />
         <Panels />
         <Toasts />
-        <TraderLayer />
+        <GnomeLayer />
         <RecordModal />
         <DevPanel />
         {!loading && !tutorialDone && <Tutorial />}

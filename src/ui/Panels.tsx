@@ -6,14 +6,14 @@ import { useStore } from '../state/store';
 import { Sprite } from './art';
 import { GuidePanel } from './GuidePanel';
 import { InventoryPanel } from './InventoryPanel';
-import { ParcelsPanel } from './ParcelsPanel';
+import { MagicSeedPanel } from './MagicSeedPanel';
 import { QuestPanel } from './QuestPanel';
 import { ShopPanel } from './ShopPanel';
 import { SocialPanel } from './SocialPanel';
 
 const TITLES = {
   inventory: { label: 'Inventory', icon: 'icon_bag' },
-  parcels: { label: 'Parcels', icon: 'pkg_parcel' },
+  magicseeds: { label: 'Magic Seeds', icon: 'magic_seed' },
   guide: { label: 'Field Guide', icon: 'icon_book' },
   quests: { label: 'Missions', icon: 'icon_quests' },
   shop: { label: 'Shop', icon: 'icon_seedpack' },
@@ -46,7 +46,7 @@ export function Panels() {
         </div>
         <div className="panel-scroll flex-1 overflow-y-auto px-4 pb-6">
           {panel === 'inventory' && <InventoryPanel />}
-          {panel === 'parcels' && <ParcelsPanel />}
+          {panel === 'magicseeds' && <MagicSeedPanel />}
           {panel === 'shop' && <ShopPanel />}
           {panel === 'guide' && <GuidePanel />}
           {panel === 'quests' && <QuestPanel />}
@@ -61,6 +61,18 @@ export function SectionTitle({ children }: { children: React.ReactNode }) {
   return <h2 className="mt-5 mb-2 text-xs font-bold tracking-widest uppercase opacity-50 first:mt-0">{children}</h2>;
 }
 
-export function Card({ children, className = '' }: { children: React.ReactNode; className?: string }) {
-  return <div className={`ds-card p-3 ${className}`}>{children}</div>;
+export function Card({
+  children,
+  className = '',
+  style,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  style?: React.CSSProperties;
+}) {
+  return (
+    <div className={`ds-card p-3 ${className}`} style={style}>
+      {children}
+    </div>
+  );
 }
