@@ -96,16 +96,21 @@ function applyBenchmark(
   submission: BillSubmission,
   now: number,
   baselinePatch: Partial<NonNullable<GameState['baseline']>> | null,
+  photoHash?: string,
 ): QuestResult {
   const def = BENCHMARK_QUESTS.find((q) => q.id === questId)!;
   if (isDoneThisPeriod(state, questId, now)) {
     return { state, ok: false, error: 'Once per billing period — come back next month' };
+  }
+  if (photoHash && isDuplicatePhoto(state, photoHash)) {
+    return { state, ok: false, error: 'That bill photo matches one already submitted' };
   }
 
   const prev = state.quests.benchmarks[questId];
   const baselineCaptured = baselinePatch !== null && state.baseline?.capturedAt === undefined;
   let draft: GameState = {
     ...state,
+    photoHashes: photoHash ? [...state.photoHashes, photoHash].slice(-60) : state.photoHashes,
     baseline: baselinePatch
       ? { capturedAt: state.baseline?.capturedAt ?? now, ...state.baseline, ...baselinePatch }
       : state.baseline,
@@ -141,6 +146,7 @@ export function submitWaterBill(
   state: GameState,
   input: { cubicMetres: number; householdSize: number; days: number },
   now: number,
+  photoHash?: string,
 ): QuestResult {
   const { cubicMetres, householdSize, days } = input;
   if (!(cubicMetres > 0) || !(householdSize >= 1) || !(days >= 20)) {
@@ -155,6 +161,7 @@ export function submitWaterBill(
     { at: now, value, met },
     now,
     isFirst ? { waterLitresPerPersonPerDay: value } : null,
+    photoHash,
   );
 }
 
@@ -163,6 +170,7 @@ export function submitElectricityBill(
   state: GameState,
   input: { kwh: number; flatType: string },
   now: number,
+  photoHash?: string,
 ): QuestResult {
   const { kwh, flatType } = input;
   const avg = NATIONAL_REFERENCE.electricityKwhPerMonth[flatType];
@@ -175,6 +183,7 @@ export function submitElectricityBill(
     { at: now, value: kwh, flatType, met },
     now,
     isFirst ? { electricityKwhPerMonth: kwh, flatType } : null,
+    photoHash,
   );
 }
 

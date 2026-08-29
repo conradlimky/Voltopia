@@ -138,8 +138,8 @@ interface Store {
   clearOvergrown_: (slotId: string) => void;
   buyExpansion_: (slotId: string) => void;
   completeDaily_: (questId: keyof typeof B.DAILY_QUEST_COINS, tier: B.EvidenceTier, hash?: string) => QuestResult;
-  submitWater_: (input: { cubicMetres: number; householdSize: number; days: number }) => QuestResult;
-  submitElectricity_: (input: { kwh: number; flatType: string }) => QuestResult;
+  submitWater_: (input: { cubicMetres: number; householdSize: number; days: number }, photoHash?: string) => QuestResult;
+  submitElectricity_: (input: { kwh: number; flatType: string }, photoHash?: string) => QuestResult;
   submitLabel_: (questId: 'appliance_4_ticks' | 'fitting_2_ticks', hash: string) => QuestResult;
   // magic seeds
   startGrowing: (seedId: string) => void;
@@ -365,18 +365,18 @@ export const useStore = create<Store>((set, get) => {
       }
       return r;
     },
-    submitWater_: (input) => {
+    submitWater_: (input, photoHash) => {
       const before = get().game;
-      const r = submitWaterBill(before, input, get().now);
+      const r = submitWaterBill(before, input, get().now, photoHash);
       if (r.ok) {
         commit(r.state);
         bannerForNewSeeds(before, r.state);
       } else if (r.error) pushToast('icon_block', r.error);
       return r;
     },
-    submitElectricity_: (input) => {
+    submitElectricity_: (input, photoHash) => {
       const before = get().game;
-      const r = submitElectricityBill(before, input, get().now);
+      const r = submitElectricityBill(before, input, get().now, photoHash);
       if (r.ok) {
         commit(r.state);
         bannerForNewSeeds(before, r.state);

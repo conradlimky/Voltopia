@@ -5,7 +5,7 @@
  * evidence, better parcel" explainer. Evidence scales rewards, never gates
  * them (ECONOMY.md §5).
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   DAILY_QUEST_COINS,
   BENCHMARK_QUEST_COINS,
@@ -21,6 +21,7 @@ import { ShowerTimer } from './ShowerTimer';
 import { dayOf, periodOf } from '../engine/clock';
 import { isDoneThisPeriod } from '../engine/quests';
 import { CameraCapture } from '../capture/CameraCapture';
+import { hashImageFile } from '../capture/hashImage';
 import { TransportConnect } from './TransportConnect';
 import { useStore } from '../state/store';
 import { Sprite } from './art';
@@ -391,6 +392,7 @@ function WaterBillCard() {
   const [m3, setM3] = useState('');
   const [household, setHousehold] = useState('');
   const [days, setDays] = useState('30');
+  const [photoHash, setPhotoHash] = useState<string | null>(null);
   const done = isDoneThisPeriod(game, 'water_under_130L', now);
   const q = BENCHMARK_QUESTS.find((b) => b.id === 'water_under_130L')!;
 
@@ -415,12 +417,14 @@ function WaterBillCard() {
             <LabeledInput label="people" value={household} onChange={setHousehold} placeholder="4" />
             <LabeledInput label="days" value={days} onChange={setDays} placeholder="30" />
           </div>
+          <BillPhotoUpload hash={photoHash} onHash={setPhotoHash} />
           <div className="mt-2">
             <TierBtn
               tone="gold"
               onClick={() => {
-                const r = submitWater_({ cubicMetres: +m3, householdSize: +household, days: +days });
+                const r = submitWater_({ cubicMetres: +m3, householdSize: +household, days: +days }, photoHash ?? undefined);
                 if (r.ok) {
+                  setPhotoHash(null);
                   toast(
                     r.met ? 'icon_wizard_hat' : 'icon_label',
                     r.met
@@ -430,11 +434,12 @@ function WaterBillCard() {
                 }
               }}
             >
-              Submit bill figures · <Coin n={BENCHMARK_QUEST_COINS.water_under_130L} /> if under target
+              Submit bill · <Coin n={BENCHMARK_QUEST_COINS.water_under_130L} /> if under target
             </TierBtn>
           </div>
           <p className="mt-1 text-[10px] opacity-50">
-            From your PUB bill. Only the derived figure is stored — never the document.
+            From your PUB bill — type the figures, and attach a photo of the bill if you like. Only the
+            derived figure and a photo fingerprint are stored — never the document.
           </p>
         </>
       )}
@@ -449,6 +454,7 @@ function ElectricityBillCard() {
   const toast = useStore((s) => s.toast);
   const [kwh, setKwh] = useState('');
   const [flat, setFlat] = useState('4-room');
+  const [photoHash, setPhotoHash] = useState<string | null>(null);
   const done = isDoneThisPeriod(game, 'electricity_under_average', now);
   const q = BENCHMARK_QUESTS.find((b) => b.id === 'electricity_under_average')!;
   const avg = NATIONAL_REFERENCE.electricityKwhPerMonth[flat];
@@ -486,12 +492,14 @@ function ElectricityBillCard() {
               </select>
             </label>
           </div>
+          <BillPhotoUpload hash={photoHash} onHash={setPhotoHash} />
           <div className="mt-2">
             <TierBtn
               tone="gold"
               onClick={() => {
-                const r = submitElectricity_({ kwh: +kwh, flatType: flat });
+                const r = submitElectricity_({ kwh: +kwh, flatType: flat }, photoHash ?? undefined);
                 if (r.ok) {
+                  setPhotoHash(null);
                   toast(
                     r.met ? 'icon_wizard_hat' : 'icon_label',
                     r.met
@@ -501,12 +509,77 @@ function ElectricityBillCard() {
                 }
               }}
             >
-              Submit bill figures · <Coin n={BENCHMARK_QUEST_COINS.electricity_under_average} /> if under average
+              Submit bill · <Coin n={BENCHMARK_QUEST_COINS.electricity_under_average} /> if under average
             </TierBtn>
           </div>
+          <p className="mt-1 text-[10px] opacity-50">
+            From your SP bill — enter the kWh, and attach a photo of the bill if you like. Only the figure
+            and a photo fingerprint are stored — never the document.
+          </p>
         </>
       )}
     </Card>
+  );
+}
+
+/**
+ * Optional bill-photo upload for the water/electricity benchmark quests. Reads
+ * the picked image on-device into a perceptual hash (never storing the image),
+ * so a bill can't be silently resubmitted. Bills-only: camera-verified quests
+ * still use the live stream and never expose a file picker.
+ */
+function BillPhotoUpload({ hash, onHash }: { hash: string | null; onHash: (h: string | null) => void }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      onHash(await hashImageFile(file));
+    } catch {
+      setErr('Could not read that image — try another file.');
+      onHash(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mt-2">
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => pick(e.target.files?.[0])}
+      />
+      {hash ? (
+        <div className="border-leaf/50 bg-leaf/10 flex items-center gap-2 rounded-xl border-2 px-3 py-2 text-xs font-semibold text-leaf-deep">
+          <Sprite id="icon_check" size={16} /> Bill photo attached
+          <button
+            className="ml-auto rounded-full bg-paper px-2 py-0.5 text-[10px] font-bold hover:bg-wall"
+            onClick={() => {
+              onHash(null);
+              if (inputRef.current) inputRef.current.value = '';
+            }}
+          >
+            remove
+          </button>
+        </div>
+      ) : (
+        <button
+          className="ds-pill flex w-full items-center justify-center gap-2 bg-cream px-4 py-2 text-xs font-bold hover:bg-wall disabled:opacity-60"
+          disabled={busy}
+          onClick={() => inputRef.current?.click()}
+        >
+          <Sprite id="icon_camera" size={16} /> {busy ? 'Reading photo…' : 'Attach bill photo (optional)'}
+        </button>
+      )}
+      {err && <p className="text-terra mt-1 text-[10px] font-semibold">{err}</p>}
+    </div>
   );
 }
 

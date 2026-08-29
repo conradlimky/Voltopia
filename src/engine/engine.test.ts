@@ -320,6 +320,21 @@ describe('quests — evidence scales, never gates', () => {
     expect(again.ok).toBe(false); // once per billing period
   });
 
+  it('bill photo upload: the fingerprint is stored, and a reused bill photo is rejected', () => {
+    const s = base(T0);
+    // A submission with an attached bill-photo hash stores that fingerprint.
+    const r = submitWaterBill(s, { cubicMetres: 4.2, householdSize: 2, days: 30 }, T0, 'abc123');
+    expect(r.ok).toBe(true);
+    expect(r.state.photoHashes).toContain('abc123');
+    // Next period, the SAME photo is rejected as a duplicate (no double-dipping).
+    const reuse = submitWaterBill(r.state, { cubicMetres: 4, householdSize: 2, days: 30 }, T0 + 40 * DAY_MS, 'abc123');
+    expect(reuse.ok).toBe(false);
+    // A submission with no photo still works (upload is optional).
+    const noPhoto = submitElectricityBill(s, { kwh: 500, flatType: '4-room' }, T0);
+    expect(noPhoto.ok).toBe(true);
+    expect(noPhoto.state.photoHashes).toHaveLength(0);
+  });
+
   it('electricity bill over the flat-type average records but does not pay', () => {
     const s = base(T0);
     const r = submitElectricityBill(s, { kwh: 500, flatType: '4-room' }, T0);

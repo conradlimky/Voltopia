@@ -258,6 +258,13 @@ function isFlyer(creatureId: string): boolean {
   return cat === 'insect' && !GROUND_INSECTS.has(creatureId);
 }
 
+/** Flying insects & moths buzz around; birds and land animals waddle in place. */
+function wanderClass(creatureId: string): string {
+  const cat = CREATURE_BY_ID[creatureId]?.category;
+  const buzzes = (cat === 'insect' && !GROUND_INSECTS.has(creatureId)) || cat === 'moth';
+  return buzzes ? 'anim-buzz' : 'anim-waddle';
+}
+
 /**
  * One visiting creature. Plays an arrival animation once on mount (birds swoop
  * from above, land animals saunter in from the nearer side with a little
@@ -308,10 +315,10 @@ function VisitorSprite({
         if (!exiting) onRecord(v.id);
       }}
     >
-      <g className={anim} style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
+      <g className={anim}>
         <circle cx={anchor.x} cy={anchor.y - 40} r={70} fill="transparent" />
         <ellipse cx={anchor.x} cy={anchor.y + 12} rx={40} ry={12} fill="rgba(87,66,46,0.14)" />
-        <g className="anim-bob">
+        <g className={wanderClass(v.creatureId)}>
           <SceneSprite id={c.id} x={anchor.x} y={anchor.y + 12} size={144} className={c.rarity === 'legendary' ? 'anim-glow' : undefined} />
           {!v.recordedThisVisit && !exiting && (
             <g className="anim-twinkle">
