@@ -69,6 +69,7 @@ export function GardenScene() {
   const confirmPlacement = useStore((s) => s.confirmPlacement);
   const cancelPlacement = useStore((s) => s.cancelPlacement);
   const record_ = useStore((s) => s.record_);
+  const dismissVisitor_ = useStore((s) => s.dismissVisitor_);
   const water = useStore((s) => s.water);
   const setWaterAllOpen = useStore((s) => s.setWaterAllOpen);
   const toast = useStore((s) => s.toast);
@@ -217,7 +218,14 @@ export function GardenScene() {
         {game.visitors
           .filter((v) => v.arrivedAt <= now && now < v.departsAt + EXIT_REAL_MS * game.clock.scale)
           .map((v) => (
-            <VisitorSprite key={v.id} v={v} now={now} onRecord={record_} />
+            <VisitorSprite
+              key={v.id}
+              v={v}
+              now={now}
+              known={game.guide[v.creatureId]?.state === 'recorded'}
+              onRecord={record_}
+              onDismiss={dismissVisitor_}
+            />
           ))}
 
         {night && <NightOverlay />}
@@ -271,16 +279,26 @@ function wanderClass(creatureId: string): string {
  * waltz), then settles into the idle bob. When `now` passes departsAt it plays
  * the matching exit (walk/fly off + fade) before the parent unmounts it.
  */
+const HEART_PATH = 'M0 4 C -2 -2 -10 -1 -10 5 C -10 11 -2 13 0 16 C 2 13 10 11 10 5 C 10 -1 2 -2 0 4 Z';
+
 function VisitorSprite({
   v,
   now,
+  known,
   onRecord,
+  onDismiss,
 }: {
   v: Visitor;
   now: number;
+  /** The creature is already in the Field Guide — clicking pats it. */
+  known: boolean;
   onRecord: (id: string) => void;
+  onDismiss: (id: string) => void;
 }) {
   const [entered, setEntered] = useState(false);
+  const [patKey, setPatKey] = useState(0); // >0 while patting; bumps per pat
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setEntered(true), 1200);
     return () => clearTimeout(t);
@@ -290,7 +308,19 @@ function VisitorSprite({
   const anchor = VISITOR_ANCHORS[v.anchor] ?? VISITOR_ANCHORS[0];
   const flyer = isFlyer(v.creatureId);
   const fromLeft = anchor.x < 500;
-  const exiting = now >= v.departsAt;
+  const exiting = leaving || now >= v.departsAt;
+  const patting = patKey > 0;
+
+  const pat = () => {
+    setPatKey((k) => k + 1);
+    setMenuOpen(true);
+    window.setTimeout(() => setPatKey(0), 650);
+  };
+  const askLeave = () => {
+    setMenuOpen(false);
+    setLeaving(true);
+    window.setTimeout(() => onDismiss(v.id), EXIT_REAL_MS);
+  };
 
   const anim = exiting
     ? flyer
@@ -312,15 +342,19 @@ function VisitorSprite({
       style={exiting ? { pointerEvents: 'none' } : undefined}
       onClick={(e) => {
         e.stopPropagation();
-        if (!exiting) onRecord(v.id);
+        if (exiting) return;
+        if (known) pat();
+        else onRecord(v.id);
       }}
     >
       <g className={anim}>
         <circle cx={anchor.x} cy={anchor.y - 40} r={70} fill="transparent" />
         <ellipse cx={anchor.x} cy={anchor.y + 12} rx={40} ry={12} fill="rgba(87,66,46,0.14)" />
         <g className={wanderClass(v.creatureId)}>
-          <SceneSprite id={c.id} x={anchor.x} y={anchor.y + 12} size={144} className={c.rarity === 'legendary' ? 'anim-glow' : undefined} />
-          {!v.recordedThisVisit && !exiting && (
+          <g key={patKey} className={patting ? 'anim-pat' : undefined}>
+            <SceneSprite id={c.id} x={anchor.x} y={anchor.y + 12} size={144} className={c.rarity === 'legendary' ? 'anim-glow' : undefined} />
+          </g>
+          {!v.recordedThisVisit && !known && !exiting && (
             <g className="anim-twinkle">
               <circle cx={anchor.x + 48} cy={anchor.y - 96} r={16} fill="#e2b13c" stroke="#57422e" strokeWidth={3} />
               <path d={`M${anchor.x + 48} ${anchor.y - 104}v9`} stroke="#57422e" strokeWidth={4} strokeLinecap="round" />
@@ -328,7 +362,33 @@ function VisitorSprite({
             </g>
           )}
         </g>
+
+        {/* heart particles when patted */}
+        {patting &&
+          [-34, -12, 12, 34].map((dx, i) => (
+            <g key={`${patKey}-${i}`} transform={`translate(${anchor.x + dx / 2} ${anchor.y - 40})`}>
+              <g className="anim-heart" style={{ ['--dx' as string]: `${dx}px`, animationDelay: `${i * 0.09}s` }}>
+                <path d={HEART_PATH} fill="#e8688a" stroke="#57422e" strokeWidth={2} />
+              </g>
+            </g>
+          ))}
       </g>
+
+      {/* "ask to leave" interface — appears after patting a known animal */}
+      {menuOpen && !exiting && (
+        <g
+          transform={`translate(${anchor.x} ${anchor.y - 160})`}
+          onClick={(e) => {
+            e.stopPropagation();
+            askLeave();
+          }}
+        >
+          <rect x={-86} y={-24} width={172} height={48} rx={24} fill="#c67139" stroke="#57422e" strokeWidth={3} />
+          <text x={0} y={8} textAnchor="middle" fontSize={22} fontWeight={700} fill="#fffdf6">
+            Ask to leave
+          </text>
+        </g>
+      )}
     </g>
   );
 }
@@ -807,17 +867,17 @@ function SlotPopover({
         <TagChips tags={species.tags} />
         <div className="mt-2 flex gap-2">
           <button
-            className="ds-pill flex flex-1 items-center justify-center gap-1.5 bg-pond px-3 py-2 text-sm text-white hover:brightness-105 disabled:opacity-40"
+            className="ds-pill flex flex-1 items-center justify-center gap-1 whitespace-nowrap bg-pond px-2.5 py-2 text-xs text-white hover:brightness-105 disabled:opacity-40"
             disabled={!useful || game.coins < cost}
             onClick={() => {
               water(plant.id);
               onClose();
             }}
           >
-            <Sprite id="watering_can" size={18} /> Water · <Coin n={cost} light />
+            <Sprite id="watering_can" size={16} /> Water · <Coin n={cost} light />
           </button>
           <button
-            className="ds-pill flex-1 bg-cream px-3 py-2 text-sm hover:bg-wall disabled:opacity-40"
+            className="ds-pill flex-1 bg-cream px-2.5 py-2 text-xs hover:bg-wall disabled:opacity-40"
             disabled={!shelvable.ok}
             title={shelvable.ok ? undefined : shelvable.reason}
             onClick={() => {

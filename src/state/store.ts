@@ -132,6 +132,8 @@ interface Store {
   waterMany: (plantIds: string[]) => void;
   shelve: (itemId: string) => void;
   record_: (visitorId: string) => void;
+  /** Ask a (recorded) visitor to leave — removes it, freeing its slot. */
+  dismissVisitor_: (visitorId: string) => void;
   closeRecord: () => void;
   buySeed_: (speciesId: string) => void;
   buyObject_: (speciesId: string) => void;
@@ -339,6 +341,11 @@ export const useStore = create<Store>((set, get) => {
       set({ record: r.recorded });
     },
     closeRecord: () => set({ record: null }),
+    dismissVisitor_: (visitorId) => {
+      const g = get().game;
+      if (!g.visitors.some((v) => v.id === visitorId)) return;
+      commit({ ...g, visitors: g.visitors.filter((v) => v.id !== visitorId) });
+    },
 
     buySeed_: (id) => {
       if (act((g) => buySeed(g, id))) pushToast('stage_seed', `${PLANT_BY_ID[id].name} seed — plant it from the Inventory.`);
