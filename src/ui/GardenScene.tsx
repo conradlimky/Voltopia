@@ -10,7 +10,7 @@
  *  - LONG-PRESS a plant (or shift-click on desktop) → Water-all confirmation.
  *  - Parcels no longer pile at a gate — they live in the Parcels tab.
  */
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { OVERGROWN_PRICES, EXPANSION_SLOT_COST, EXPANSION_LIMIT, GROWTH } from '../config/balance';
 import {
   CREATURE_BY_ID,
@@ -34,7 +34,7 @@ import {
   wateringUseful,
 } from '../engine/plants';
 import { isNight } from '../engine/tags';
-import type { GameState, PlantInstance } from '../engine/types';
+import type { GameState, PlantInstance, Visitor } from '../engine/types';
 import { useStore } from '../state/store';
 import { SceneSprite, Sprite } from './art';
 
@@ -212,36 +212,13 @@ export function GardenScene() {
           </g>
         </g>
 
-        {/* visitors */}
+        {/* visitors — animate in on arrival, walk/fly out + fade on departure.
+            Kept mounted a beat past departsAt so the exit animation can play. */}
         {game.visitors
-          .filter((v) => v.arrivedAt <= now && v.departsAt > now)
-          .map((v) => {
-            const anchor = VISITOR_ANCHORS[v.anchor] ?? VISITOR_ANCHORS[0];
-            const c = CREATURE_BY_ID[v.creatureId];
-            return (
-              <g
-                key={v.id}
-                className="cursor-pointer"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  record_(v.id);
-                }}
-              >
-                <circle cx={anchor.x} cy={anchor.y - 40} r={70} fill="transparent" />
-                <ellipse cx={anchor.x} cy={anchor.y + 12} rx={40} ry={12} fill="rgba(87,66,46,0.14)" />
-                <g className="anim-bob">
-                  <SceneSprite id={c.id} x={anchor.x} y={anchor.y + 12} size={144} className={c.rarity === 'legendary' ? 'anim-glow' : undefined} />
-                  {!v.recordedThisVisit && (
-                    <g className="anim-twinkle">
-                      <circle cx={anchor.x + 48} cy={anchor.y - 96} r={16} fill="#e2b13c" stroke="#57422e" strokeWidth={3} />
-                      <path d={`M${anchor.x + 48} ${anchor.y - 104}v9`} stroke="#57422e" strokeWidth={4} strokeLinecap="round" />
-                      <circle cx={anchor.x + 48} cy={anchor.y - 89} r={2} fill="#57422e" />
-                    </g>
-                  )}
-                </g>
-              </g>
-            );
-          })}
+          .filter((v) => v.arrivedAt <= now && now < v.departsAt + EXIT_REAL_MS * game.clock.scale)
+          .map((v) => (
+            <VisitorSprite key={v.id} v={v} now={now} onRecord={record_} />
+          ))}
 
         {night && <NightOverlay />}
       </svg>
@@ -265,6 +242,87 @@ export function GardenScene() {
         <SlotPopover popover={popover} game={game} now={now} onClose={() => setPopover(null)} />
       )}
     </div>
+  );
+}
+
+/* ── visitors ─────────────────────────────────────────────────────── */
+
+/** Real-time length of the walk/fly-out on departure. */
+const EXIT_REAL_MS = 1100;
+const GROUND_INSECTS = new Set(['garden_snail', 'ant_trail']);
+
+/** Winged creatures fly in/out; everything else saunters in on foot. */
+function isFlyer(creatureId: string): boolean {
+  const cat = CREATURE_BY_ID[creatureId]?.category;
+  if (cat === 'bird' || cat === 'moth') return true;
+  return cat === 'insect' && !GROUND_INSECTS.has(creatureId);
+}
+
+/**
+ * One visiting creature. Plays an arrival animation once on mount (birds swoop
+ * from above, land animals saunter in from the nearer side with a little
+ * waltz), then settles into the idle bob. When `now` passes departsAt it plays
+ * the matching exit (walk/fly off + fade) before the parent unmounts it.
+ */
+function VisitorSprite({
+  v,
+  now,
+  onRecord,
+}: {
+  v: Visitor;
+  now: number;
+  onRecord: (id: string) => void;
+}) {
+  const [entered, setEntered] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setEntered(true), 1200);
+    return () => clearTimeout(t);
+  }, []);
+
+  const c = CREATURE_BY_ID[v.creatureId];
+  const anchor = VISITOR_ANCHORS[v.anchor] ?? VISITOR_ANCHORS[0];
+  const flyer = isFlyer(v.creatureId);
+  const fromLeft = anchor.x < 500;
+  const exiting = now >= v.departsAt;
+
+  const anim = exiting
+    ? flyer
+      ? 'anim-fly-out'
+      : fromLeft
+        ? 'anim-walk-out-l'
+        : 'anim-walk-out-r'
+    : !entered
+      ? flyer
+        ? 'anim-fly-in'
+        : fromLeft
+          ? 'anim-saunter-l'
+          : 'anim-saunter-r'
+      : undefined;
+
+  return (
+    <g
+      className={exiting ? undefined : 'cursor-pointer'}
+      style={exiting ? { pointerEvents: 'none' } : undefined}
+      onClick={(e) => {
+        e.stopPropagation();
+        if (!exiting) onRecord(v.id);
+      }}
+    >
+      <g className={anim} style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
+        <circle cx={anchor.x} cy={anchor.y - 40} r={70} fill="transparent" />
+        <ellipse cx={anchor.x} cy={anchor.y + 12} rx={40} ry={12} fill="rgba(87,66,46,0.14)" />
+        <g className="anim-bob">
+          <SceneSprite id={c.id} x={anchor.x} y={anchor.y + 12} size={144} className={c.rarity === 'legendary' ? 'anim-glow' : undefined} />
+          {!v.recordedThisVisit && !exiting && (
+            <g className="anim-twinkle">
+              <circle cx={anchor.x + 48} cy={anchor.y - 96} r={16} fill="#e2b13c" stroke="#57422e" strokeWidth={3} />
+              <path d={`M${anchor.x + 48} ${anchor.y - 104}v9`} stroke="#57422e" strokeWidth={4} strokeLinecap="round" />
+              <circle cx={anchor.x + 48} cy={anchor.y - 89} r={2} fill="#57422e" />
+            </g>
+          )}
+        </g>
+      </g>
+    </g>
   );
 }
 
