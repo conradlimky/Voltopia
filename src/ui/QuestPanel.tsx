@@ -21,7 +21,7 @@ import { ShowerTimer } from './ShowerTimer';
 import { dayOf, periodOf } from '../engine/clock';
 import { isDoneThisPeriod } from '../engine/quests';
 import { CameraCapture } from '../capture/CameraCapture';
-import { hashImageFile } from '../capture/hashImage';
+import { readBill, type BillKind } from '../capture/billOcr';
 import { TransportConnect } from './TransportConnect';
 import { useStore } from '../state/store';
 import { Sprite } from './art';
@@ -417,7 +417,7 @@ function WaterBillCard() {
             <LabeledInput label="people" value={household} onChange={setHousehold} placeholder="4" />
             <LabeledInput label="days" value={days} onChange={setDays} placeholder="30" />
           </div>
-          <BillPhotoUpload hash={photoHash} onHash={setPhotoHash} />
+          <BillPhotoUpload hash={photoHash} onHash={setPhotoHash} kind="water" onExtract={(v) => setM3(String(v))} />
           <div className="mt-2">
             <TierBtn
               tone="gold"
@@ -492,7 +492,7 @@ function ElectricityBillCard() {
               </select>
             </label>
           </div>
-          <BillPhotoUpload hash={photoHash} onHash={setPhotoHash} />
+          <BillPhotoUpload hash={photoHash} onHash={setPhotoHash} kind="electricity" onExtract={(v) => setKwh(String(v))} />
           <div className="mt-2">
             <TierBtn
               tone="gold"
@@ -523,22 +523,41 @@ function ElectricityBillCard() {
 }
 
 /**
- * Optional bill-photo upload for the water/electricity benchmark quests. Reads
- * the picked image on-device into a perceptual hash (never storing the image),
- * so a bill can't be silently resubmitted. Bills-only: camera-verified quests
- * still use the live stream and never expose a file picker.
+ * Optional bill-photo upload for the water/electricity benchmark quests. On
+ * pick, the image is read on-device into a perceptual hash (never storing the
+ * image, so a bill can't be silently resubmitted) AND run through Tesseract to
+ * extract the figure the quest needs (kWh / m³), which pre-fills the field —
+ * the player still confirms it. Bills-only: camera-verified quests still use
+ * the live stream and never expose a file picker.
  */
-function BillPhotoUpload({ hash, onHash }: { hash: string | null; onHash: (h: string | null) => void }) {
+function BillPhotoUpload({
+  hash,
+  onHash,
+  kind,
+  onExtract,
+}: {
+  hash: string | null;
+  onHash: (h: string | null) => void;
+  kind: BillKind;
+  onExtract: (value: number) => void;
+}) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [read, setRead] = useState<number | null>(null);
 
   const pick = async (file: File | undefined) => {
     if (!file) return;
     setBusy(true);
     setErr(null);
+    setRead(null);
     try {
-      onHash(await hashImageFile(file));
+      const { hash: h, value } = await readBill(file, kind);
+      onHash(h);
+      if (value !== null) {
+        setRead(value);
+        onExtract(value);
+      }
     } catch {
       setErr('Could not read that image — try another file.');
       onHash(null);
@@ -546,6 +565,8 @@ function BillPhotoUpload({ hash, onHash }: { hash: string | null; onHash: (h: st
       setBusy(false);
     }
   };
+
+  const unit = kind === 'electricity' ? 'kWh' : 'm³';
 
   return (
     <div className="mt-2">
@@ -557,17 +578,25 @@ function BillPhotoUpload({ hash, onHash }: { hash: string | null; onHash: (h: st
         onChange={(e) => pick(e.target.files?.[0])}
       />
       {hash ? (
-        <div className="border-leaf/50 bg-leaf/10 flex items-center gap-2 rounded-xl border-2 px-3 py-2 text-xs font-semibold text-leaf-deep">
-          <Sprite id="icon_check" size={16} /> Bill photo attached
-          <button
-            className="ml-auto rounded-full bg-paper px-2 py-0.5 text-[10px] font-bold hover:bg-wall"
-            onClick={() => {
-              onHash(null);
-              if (inputRef.current) inputRef.current.value = '';
-            }}
-          >
-            remove
-          </button>
+        <div className="border-leaf/50 bg-leaf/10 rounded-xl border-2 px-3 py-2 text-xs font-semibold text-leaf-deep">
+          <div className="flex items-center gap-2">
+            <Sprite id="icon_check" size={16} /> Bill photo attached
+            <button
+              className="ml-auto rounded-full bg-paper px-2 py-0.5 text-[10px] font-bold hover:bg-wall"
+              onClick={() => {
+                onHash(null);
+                setRead(null);
+                if (inputRef.current) inputRef.current.value = '';
+              }}
+            >
+              remove
+            </button>
+          </div>
+          <p className="mt-1 font-normal opacity-80">
+            {read !== null
+              ? `Read ${read} ${unit} from the bill — check it's right before submitting.`
+              : `Couldn't read the ${unit} figure — please type it in.`}
+          </p>
         </div>
       ) : (
         <button
@@ -575,7 +604,7 @@ function BillPhotoUpload({ hash, onHash }: { hash: string | null; onHash: (h: st
           disabled={busy}
           onClick={() => inputRef.current?.click()}
         >
-          <Sprite id="icon_camera" size={16} /> {busy ? 'Reading photo…' : 'Attach bill photo (optional)'}
+          <Sprite id="icon_camera" size={16} /> {busy ? 'Reading bill…' : 'Attach bill photo (optional)'}
         </button>
       )}
       {err && <p className="text-terra mt-1 text-[10px] font-semibold">{err}</p>}

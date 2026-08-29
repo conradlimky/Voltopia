@@ -21,18 +21,22 @@ import { decodeSevenSegment, type SegMask } from './sevenSeg';
 
 const workers = new Map<string, Promise<Worker>>();
 
+async function createTesseractWorker(lang: string): Promise<Worker> {
+  const mod = await import('tesseract.js');
+  const createWorker =
+    (mod as { createWorker?: typeof import('tesseract.js').createWorker }).createWorker ??
+    (mod as { default: { createWorker: typeof import('tesseract.js').createWorker } }).default.createWorker;
+  return createWorker(lang, 1, {
+    workerPath: OCR.workerPath,
+    corePath: OCR.corePath,
+    langPath: OCR.langPath,
+  });
+}
+
 async function getWorker(lang: string): Promise<Worker> {
   let w = workers.get(lang);
   if (!w) {
-    w = import('tesseract.js').then(async (mod) => {
-      const createWorker =
-        (mod as { createWorker?: typeof import('tesseract.js').createWorker }).createWorker ??
-        (mod as { default: { createWorker: typeof import('tesseract.js').createWorker } }).default.createWorker;
-      const worker = await createWorker(lang, 1, {
-        workerPath: OCR.workerPath,
-        corePath: OCR.corePath,
-        langPath: OCR.langPath,
-      });
+    w = createTesseractWorker(lang).then(async (worker) => {
       await worker.setParameters({
         tessedit_char_whitelist: OCR.charWhitelist,
         // 7 = treat the image as a single text line (a lone number).
@@ -43,6 +47,34 @@ async function getWorker(lang: string): Promise<Worker> {
     workers.set(lang, w);
   }
   return w;
+}
+
+/**
+ * A separate worker for reading a WHOLE bill (a page of mixed text), not a lone
+ * number: no digit whitelist (we need "kWh"/"m³" letters) and automatic page
+ * segmentation. Cached independently of the number-only worker.
+ */
+let billWorker: Promise<Worker> | null = null;
+async function getBillWorker(): Promise<Worker> {
+  if (!billWorker) {
+    billWorker = createTesseractWorker('eng').then(async (worker) => {
+      // 3 = fully automatic page segmentation (a document, not one line).
+      await worker.setParameters({ tessedit_pageseg_mode: '3' as unknown as import('tesseract.js').PSM });
+      return worker;
+    });
+  }
+  return billWorker;
+}
+
+/** OCR a whole bill image to plain text. Never throws — returns '' on failure. */
+export async function readBillText(canvas: HTMLCanvasElement): Promise<string> {
+  try {
+    const worker = await getBillWorker();
+    const { data } = await worker.recognize(canvas);
+    return data.text || '';
+  } catch {
+    return '';
+  }
 }
 
 export interface OcrResult {
@@ -270,7 +302,8 @@ function drawSevenSegment(ctx: CanvasRenderingContext2D, num: string, W: number,
 }
 
 export async function disposeOcr() {
-  for (const p of workers.values()) {
+  const all = [...workers.values(), ...(billWorker ? [billWorker] : [])];
+  for (const p of all) {
     try {
       (await p).terminate();
     } catch {
@@ -278,4 +311,5 @@ export async function disposeOcr() {
     }
   }
   workers.clear();
+  billWorker = null;
 }

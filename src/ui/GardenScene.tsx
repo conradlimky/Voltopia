@@ -297,6 +297,7 @@ function VisitorSprite({
 }) {
   const [entered, setEntered] = useState(false);
   const [patKey, setPatKey] = useState(0); // >0 while patting; bumps per pat
+  const [patCount, setPatCount] = useState(0); // monotonic — keys the pill fade
   const [menuOpen, setMenuOpen] = useState(false);
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
@@ -313,6 +314,7 @@ function VisitorSprite({
 
   const pat = () => {
     setPatKey((k) => k + 1);
+    setPatCount((k) => k + 1); // restart the pill's fade on each pat
     setMenuOpen(true);
     window.setTimeout(() => setPatKey(0), 650);
   };
@@ -377,7 +379,10 @@ function VisitorSprite({
       {/* "ask to leave" interface — appears after patting a known animal */}
       {menuOpen && !exiting && (
         <g
+          key={patCount}
+          className="anim-leave-pill"
           transform={`translate(${anchor.x} ${anchor.y - 160})`}
+          onAnimationEnd={() => setMenuOpen(false)}
           onClick={(e) => {
             e.stopPropagation();
             askLeave();
