@@ -49,6 +49,8 @@ export type CatchUpEvent =
 export interface CatchUpResult {
   state: GameState;
   events: CatchUpEvent[];
+  /** False when the pass was a no-op — callers skip persisting/re-rendering. */
+  changed: boolean;
 }
 
 export function freshGuideEntry(): GuideEntry {
@@ -155,10 +157,21 @@ function rollSpawn(draft: GameState, t: number, draws: Draws, events: CatchUpEve
   }
 }
 
+/** Cheap pre-check: is there anything for catchUp to do at `now`? */
+export function hasPendingWork(state: GameState, now: number): boolean {
+  if (now >= state.lastSpawnTickAt + tickIntervalAt(state, state.lastSpawnTickAt)) return true;
+  if (state.visitors.some((v) => v.departsAt <= now)) return true;
+  if (state.quests.dailies.daily_login?.day !== dayOf(now)) return true;
+  for (const plant of Object.values(state.plants)) {
+    if (plant.location === 'shelf') continue;
+    if (!isDormant(plant, state.lastCatchUpAt) && isDormant(plant, now)) return true;
+  }
+  return false;
+}
+
 export function catchUp(state: GameState, now: number): CatchUpResult {
-  if (now <= state.lastCatchUpAt && now < state.lastSpawnTickAt + tickIntervalAt(state, state.lastSpawnTickAt)) {
-    // Nothing can have happened; keep referential equality for cheap renders.
-    return { state, events: [] };
+  if (!hasPendingWork(state, now)) {
+    return { state, events: [], changed: false };
   }
   const draft: GameState = structuredClone(state);
   const events: CatchUpEvent[] = [];
@@ -211,5 +224,5 @@ export function catchUp(state: GameState, now: number): CatchUpResult {
   draft.rng.counter = draws.counter;
   draft.lastCatchUpAt = now;
   if (draft.log.length > 200) draft.log = draft.log.slice(-200);
-  return { state: draft, events };
+  return { state: draft, events, changed: true };
 }

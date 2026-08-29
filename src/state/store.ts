@@ -1,0 +1,395 @@
+/**
+ * store.ts — zustand store: persisted GameState + transient UI state.
+ *
+ * Every game mutation goes through pure engine functions and is persisted.
+ * The 1 Hz UI tick calls `tick()`, which advances `now` and runs the pure
+ * catch-up pass only when it has real work — the interval drives RENDERING,
+ * never game state (CLAUDE.md law).
+ */
+import { create } from 'zustand';
+import * as B from '../config/balance';
+import { CREATURE_BY_ID, COSMETIC_BY_ID, PLANT_BY_ID, OBJECT_BY_ID } from '../config/content';
+import {
+  buyExpansion,
+  buyObject,
+  buySeed,
+  clearOvergrown,
+  placeFromShelf,
+  plantSeed,
+  shelveItem,
+  unshelvePlantTo,
+  type ActionResult,
+} from '../engine/actions';
+import { catchUp, type CatchUpEvent } from '../engine/catchup';
+import { advanced, gameNow, withScale } from '../engine/clock';
+import * as dev from '../engine/dev';
+import { recordVisitor, type RecordResult } from '../engine/guide';
+import { newGame, SAVE_VERSION } from '../engine/newGame';
+import { waterAllPlan, waterPlant } from '../engine/plants';
+import {
+  completeDaily,
+  submitElectricityBill,
+  submitLabelPhoto,
+  submitWaterBill,
+  type QuestResult,
+} from '../engine/quests';
+import { openPackage } from '../engine/traders';
+import type { GameState, LootResult, PackageInstance } from '../engine/types';
+
+const SAVE_KEY = 'voltopia-save';
+
+function load(): GameState {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as GameState;
+      if (parsed.version === SAVE_VERSION) return parsed;
+    }
+  } catch {
+    // fall through to a fresh save
+  }
+  return newGame(Date.now(), Math.floor(Math.random() * 2 ** 31));
+}
+
+function persist(state: GameState) {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+  } catch {
+    // storage full/unavailable — the game keeps running in memory
+  }
+}
+
+export interface Toast {
+  id: number;
+  emoji: string;
+  text: string;
+}
+
+export type Placement =
+  | { kind: 'seed'; speciesId: string }
+  | { kind: 'shelf'; itemId: string; speciesId: string; isPlant: boolean };
+
+export type Panel = 'inventory' | 'guide' | 'quests' | 'shop' | null;
+
+export interface OpeningFlow {
+  pkg: PackageInstance;
+  loot: LootResult;
+}
+
+interface Store {
+  game: GameState;
+  now: number; // game-time ms, refreshed every UI tick
+  toasts: Toast[];
+  panel: Panel;
+  placement: Placement | null;
+  record: RecordResult['recorded'] | null;
+  opening: OpeningFlow | null;
+  traderBanner: { tier: B.TraderTier; at: number } | null;
+  devOpen: boolean;
+
+  tick: () => void;
+  toast: (emoji: string, text: string) => void;
+  dismissToast: (id: number) => void;
+  setPanel: (p: Panel) => void;
+  startPlacement: (p: Placement) => void;
+  cancelPlacement: () => void;
+  confirmPlacement: (slotId: string) => void;
+  water: (plantId: string) => void;
+  waterMany: (plantIds: string[]) => void;
+  shelve: (itemId: string) => void;
+  record_: (visitorId: string) => void;
+  closeRecord: () => void;
+  buySeed_: (speciesId: string) => void;
+  buyObject_: (speciesId: string) => void;
+  clearOvergrown_: (slotId: string) => void;
+  buyExpansion_: (slotId: string) => void;
+  completeDaily_: (questId: keyof typeof B.DAILY_QUEST_COINS, tier: B.EvidenceTier, hash?: string) => QuestResult;
+  submitWater_: (input: { cubicMetres: number; householdSize: number; days: number }) => QuestResult;
+  submitElectricity_: (input: { kwh: number; flatType: string }) => QuestResult;
+  submitLabel_: (questId: 'appliance_4_ticks' | 'fitting_2_ticks', hash: string) => QuestResult;
+  openPackage_: (pkgId: string) => void;
+  closeOpening: () => void;
+  clearTraderBanner: () => void;
+
+  toggleDev: () => void;
+  devSetScale: (scale: number) => void;
+  devAdvanceHours: (h: number) => void;
+  devCoins: (n: number) => void;
+  devSpawn: (creatureId: string) => void;
+  devGrow: () => void;
+  devTrader: (tier: B.TraderTier) => void;
+  devShowcase_: () => void;
+  devAllSeeds_: () => void;
+  devReset: () => void;
+}
+
+let toastSeq = 1;
+
+export const useStore = create<Store>((set, get) => {
+  const initial = load();
+  persist(initial);
+
+  /** Commit a new game state: persist + set. */
+  const commit = (game: GameState) => {
+    persist(game);
+    set({ game, now: gameNow(game.clock) });
+  };
+
+  const pushToast = (emoji: string, text: string) => {
+    const t: Toast = { id: toastSeq++, emoji, text };
+    set((s) => ({ toasts: [...s.toasts.slice(-3), t] }));
+    setTimeout(() => get().dismissToast(t.id), B.TOAST_MS);
+  };
+
+  /** Watch for freshly granted packages → trader arrival banner. */
+  const bannerForNewPackages = (before: GameState, after: GameState) => {
+    if (after.packages.length > before.packages.length) {
+      const pkg = after.packages[after.packages.length - 1];
+      set({ traderBanner: { tier: pkg.tier, at: Date.now() } });
+    }
+  };
+
+  const emitEvents = (events: CatchUpEvent[]) => {
+    for (const e of events) {
+      switch (e.kind) {
+        case 'arrival':
+          if (e.live) pushToast('🌿', `Something's rustling in the bushes…`);
+          break;
+        case 'sighting':
+          pushToast('👀', 'You just missed a visitor — a new clue was left behind.');
+          break;
+        case 'dormant':
+          pushToast('💤', 'A plant has gone dormant. Water restores it fully.');
+          break;
+        case 'login_reward':
+          pushToast('🌱', `Daily visit — +${e.coins} coins.`);
+          break;
+        case 'memento':
+          pushToast('🎖️', `${CREATURE_BY_ID[e.creatureId].name} left you a memento — visit ${B.MEMENTO_AT_VISIT}!`);
+          break;
+      }
+    }
+  };
+
+  /** Run an engine action, toast on failure, commit on success. */
+  const act = (fn: (g: GameState) => ActionResult): boolean => {
+    const before = get().game;
+    const r = fn(before);
+    if (!r.ok) {
+      if (r.error) pushToast('🚫', r.error);
+      return false;
+    }
+    commit(r.state);
+    bannerForNewPackages(before, r.state);
+    return true;
+  };
+
+  const runCatchUp = () => {
+    const { game } = get();
+    const now = gameNow(game.clock);
+    const r = catchUp(game, now);
+    if (r.changed) {
+      const before = game;
+      commit(r.state);
+      bannerForNewPackages(before, r.state);
+      emitEvents(r.events);
+    } else {
+      set({ now });
+    }
+  };
+
+  return {
+    game: initial,
+    now: gameNow(initial.clock),
+    toasts: [],
+    panel: null,
+    placement: null,
+    record: null,
+    opening: null,
+    traderBanner: null,
+    devOpen: false,
+
+    tick: runCatchUp,
+    toast: pushToast,
+    dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+    setPanel: (panel) => set({ panel, placement: null }),
+
+    startPlacement: (placement) => set({ placement, panel: null }),
+    cancelPlacement: () => set({ placement: null }),
+    confirmPlacement: (slotId) => {
+      const p = get().placement;
+      if (!p) return;
+      const now = get().now;
+      const ok = act((g) =>
+        p.kind === 'seed'
+          ? plantSeed(g, p.speciesId, slotId, now)
+          : p.isPlant
+            ? unshelvePlantTo(g, p.itemId, slotId, now)
+            : placeFromShelf(g, p.itemId, slotId),
+      );
+      if (ok) {
+        set({ placement: null });
+        pushToast('🪴', p.kind === 'seed' ? 'Seed planted — water it to wake it up.' : 'Placed.');
+      }
+    },
+
+    water: (plantId) => {
+      const g = get().game;
+      const now = get().now;
+      const before = g.coins;
+      const next = waterPlant(g, plantId, now);
+      if (next === g || next.coins === before) {
+        pushToast('🪙', 'Not enough coins to water.');
+        return;
+      }
+      commit(next);
+    },
+    waterMany: (plantIds) => {
+      let g = get().game;
+      const now = get().now;
+      let spent = 0;
+      for (const id of plantIds) {
+        const next = waterPlant(g, id, now);
+        if (next !== g) {
+          spent += g.coins - next.coins;
+          g = next;
+        }
+      }
+      commit(g);
+      pushToast('💧', `Watered ${plantIds.length} plants for ${spent} coins.`);
+    },
+
+    shelve: (itemId) => {
+      if (act((g) => shelveItem(g, itemId, get().now))) pushToast('🎒', 'Moved to the shelf.');
+    },
+
+    record_: (visitorId) => {
+      const before = get().game;
+      const r = recordVisitor(before, visitorId, get().now);
+      if (!r.recorded) return;
+      commit(r.state);
+      bannerForNewPackages(before, r.state);
+      set({ record: r.recorded });
+    },
+    closeRecord: () => set({ record: null }),
+
+    buySeed_: (id) => {
+      if (act((g) => buySeed(g, id))) pushToast('🌰', `${PLANT_BY_ID[id].name} seed — planted from the Inventory.`);
+    },
+    buyObject_: (id) => {
+      if (act((g) => buyObject(g, id))) pushToast('📦', `${OBJECT_BY_ID[id].name} is on your shelf.`);
+    },
+    clearOvergrown_: (slotId) => {
+      if (act((g) => clearOvergrown(g, slotId))) pushToast('🌿', 'Bramble cleared! A new spot opens up.');
+    },
+    buyExpansion_: (slotId) => {
+      if (act((g) => buyExpansion(g, slotId))) pushToast('🏞️', 'New ground claimed.');
+    },
+
+    completeDaily_: (questId, tier, hash) => {
+      const before = get().game;
+      const r = completeDaily(before, questId, tier, get().now, hash);
+      if (r.ok) {
+        commit(r.state);
+        bannerForNewPackages(before, r.state);
+        pushToast('✅', `+${r.coins} coins${r.packageTier ? ' — a trader is at the gate!' : ''}`);
+      } else if (r.error) {
+        pushToast('🚫', r.error);
+      }
+      return r;
+    },
+    submitWater_: (input) => {
+      const before = get().game;
+      const r = submitWaterBill(before, input, get().now);
+      if (r.ok) {
+        commit(r.state);
+        bannerForNewPackages(before, r.state);
+      } else if (r.error) pushToast('🚫', r.error);
+      return r;
+    },
+    submitElectricity_: (input) => {
+      const before = get().game;
+      const r = submitElectricityBill(before, input, get().now);
+      if (r.ok) {
+        commit(r.state);
+        bannerForNewPackages(before, r.state);
+      } else if (r.error) pushToast('🚫', r.error);
+      return r;
+    },
+    submitLabel_: (questId, hash) => {
+      const before = get().game;
+      const r = submitLabelPhoto(before, questId, hash, get().now);
+      if (r.ok) {
+        commit(r.state);
+        bannerForNewPackages(before, r.state);
+      } else if (r.error) pushToast('🚫', r.error);
+      return r;
+    },
+
+    openPackage_: (pkgId) => {
+      const g = get().game;
+      const pkg = g.packages.find((p) => p.id === pkgId);
+      if (!pkg) return;
+      const { state, loot } = openPackage(g, pkgId);
+      if (!loot) return;
+      commit(state);
+      set({ opening: { pkg, loot } });
+    },
+    closeOpening: () => set({ opening: null }),
+    clearTraderBanner: () => set({ traderBanner: null }),
+
+    toggleDev: () => set((s) => ({ devOpen: !s.devOpen })),
+    devSetScale: (scale) => {
+      const g = get().game;
+      B.setTimeScale(scale);
+      commit({ ...g, clock: withScale(g.clock, scale) });
+      pushToast('⏩', `Time ×${scale}`);
+      runCatchUp();
+    },
+    devAdvanceHours: (h) => {
+      const g = get().game;
+      commit({ ...g, clock: advanced(g.clock, h * B.HOUR) });
+      runCatchUp();
+      pushToast('⏭️', `+${h}h`);
+    },
+    devCoins: (n) => commit(dev.devGrantCoins(get().game, n)),
+    devSpawn: (creatureId) => {
+      commit(dev.devForceSpawn(get().game, creatureId, get().now));
+      pushToast('✨', `${CREATURE_BY_ID[creatureId].name} appears.`);
+    },
+    devGrow: () => {
+      commit(dev.devInstantGrow(get().game, get().now));
+      pushToast('🌳', 'All plants mature.');
+    },
+    devTrader: (tier) => {
+      const before = get().game;
+      const after = dev.devSummonTrader(before, tier, get().now);
+      commit(after);
+      bannerForNewPackages(before, after);
+    },
+    devShowcase_: () => {
+      commit(dev.devShowcase(get().game, get().now));
+      pushToast('🏡', 'Showcase garden loaded.');
+    },
+    devAllSeeds_: () => {
+      commit(dev.devAllSeeds(get().game));
+      pushToast('🌰', 'One of every seed.');
+    },
+    devReset: () => {
+      const fresh = newGame(Date.now(), Math.floor(Math.random() * 2 ** 31));
+      commit(fresh);
+      set({ panel: null, placement: null, record: null, opening: null, devOpen: false });
+      pushToast('🔄', 'Fresh garden.');
+    },
+  };
+});
+
+/* ── Derived helpers used across the UI ── */
+
+export function useWaterAllPlan(onlyThirsty: boolean) {
+  const game = useStore((s) => s.game);
+  const now = useStore((s) => s.now);
+  return waterAllPlan(game, now, onlyThirsty);
+}
+
+export { COSMETIC_BY_ID };

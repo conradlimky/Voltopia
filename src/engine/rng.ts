@@ -16,10 +16,13 @@ export function randAt(seed: number, counter: number): number {
 
 /** Mutable draw helper for use inside a single pure pass. */
 export class Draws {
-  constructor(
-    private seed: number,
-    public counter: number,
-  ) {}
+  private seed: number;
+  counter: number;
+
+  constructor(seed: number, counter: number) {
+    this.seed = seed;
+    this.counter = counter;
+  }
 
   next(): number {
     return randAt(this.seed, this.counter++);
