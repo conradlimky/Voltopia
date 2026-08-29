@@ -132,6 +132,8 @@ export interface GameState {
   profile: { name: string; avatar: string; showcase: string[] };
   /** Munchkin-cat intro finished (fresh saves start false). */
   tutorialDone: boolean;
+  /** EcoVolt utility-data account linked — verifies habits automatically. */
+  ecovoltLinked: boolean;
 }
 
 /** One resolved reward from growing a magic seed. */

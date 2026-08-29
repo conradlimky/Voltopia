@@ -1044,6 +1044,25 @@ const logo_anywheel = (
   </g>
 );
 
+const logo_ecovolt = (
+  <g>
+    <defs>
+      <linearGradient id="evgrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#63cf92" />
+        <stop offset="1" stopColor="#45b878" />
+      </linearGradient>
+    </defs>
+    <rect x={10} y={10} width={44} height={44} rx={12} fill="url(#evgrad)" {...out()} />
+    {/* white italic "EV": bar-E + lightning V */}
+    <g transform="translate(5 0) skewX(-9)" fill="#fffdf6" stroke="none">
+      <rect x={17} y={20} width={15} height={5} rx={1.5} />
+      <rect x={17} y={28} width={11} height={5} rx={1.5} />
+      <rect x={17} y={36} width={14} height={5} rx={1.5} />
+      <path d="M35 20 L42 43 L49 20" fill="none" stroke="#fffdf6" strokeWidth={5.5} strokeLinecap="round" strokeLinejoin="round" />
+    </g>
+  </g>
+);
+
 const icon_dev = (
   <g>
     <ellipse cx={32} cy={36} rx={14} ry={16} fill="#c4453e" {...out()} />
@@ -1165,6 +1184,7 @@ export const SPRITES: Record<string, JSX.Element> = {
   logo_strava,
   logo_runna,
   logo_anywheel,
+  logo_ecovolt,
   watering_can,
   munchkin_cat,
 };

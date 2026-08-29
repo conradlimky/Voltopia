@@ -1,6 +1,7 @@
 /**
  * HUD — coins up top, the icon-only tree Tabs button opening the navigation
- * menu (Shop / Missions / Inventory / Parcels / Field Guide / Social). All
+ * menu (Quests / Magic Seeds / Inventory / Shop / Field Guide / Social /
+ * EcoVolt). All
  * dev controls live in the ladybug dev panel (top right). No garden tag
  * counters, no day counter — players see cause and effect through
  * creatures, not numbers.
@@ -55,12 +56,13 @@ export function HUD() {
         </button>
         {menuOpen && (
           <div className="anim-pop flex flex-col items-start gap-1.5">
-            <MenuButton label="Shop" icon="icon_seedpack" onClick={() => open('shop')} />
-            <MenuButton label="Missions" icon="icon_quests" badge={missionsLeft || undefined} onClick={() => open('quests')} />
-            <MenuButton label="Inventory" icon="icon_bag" onClick={() => open('inventory')} />
+            <MenuButton label="Quests" icon="icon_quests" badge={missionsLeft || undefined} onClick={() => open('quests')} />
             <MenuButton label="Magic Seeds" icon="magic_seed" badge={game.magicSeeds?.length || undefined} onClick={() => open('magicseeds')} />
+            <MenuButton label="Inventory" icon="icon_bag" onClick={() => open('inventory')} />
+            <MenuButton label="Shop" icon="icon_seedpack" onClick={() => open('shop')} />
             <MenuButton label="Field Guide" icon="icon_book" onClick={() => open('guide')} />
             <MenuButton label="Social" icon="icon_social" onClick={() => open('social')} />
+            <MenuButton label="EcoVolt" icon="logo_ecovolt" onClick={() => open('ecovolt')} />
           </div>
         )}
       </div>

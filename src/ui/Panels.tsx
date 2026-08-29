@@ -4,6 +4,7 @@
  */
 import { useStore } from '../state/store';
 import { Sprite } from './art';
+import { EcoVoltPanel } from './EcoVoltPanel';
 import { GuidePanel } from './GuidePanel';
 import { InventoryPanel } from './InventoryPanel';
 import { MagicSeedPanel } from './MagicSeedPanel';
@@ -15,9 +16,10 @@ const TITLES = {
   inventory: { label: 'Inventory', icon: 'icon_bag' },
   magicseeds: { label: 'Magic Seeds', icon: 'magic_seed' },
   guide: { label: 'Field Guide', icon: 'icon_book' },
-  quests: { label: 'Missions', icon: 'icon_quests' },
+  quests: { label: 'Quests', icon: 'icon_quests' },
   shop: { label: 'Shop', icon: 'icon_seedpack' },
   social: { label: 'Social', icon: 'icon_social' },
+  ecovolt: { label: 'EcoVolt', icon: 'logo_ecovolt' },
 } as const;
 
 export function Panels() {
@@ -51,6 +53,7 @@ export function Panels() {
           {panel === 'guide' && <GuidePanel />}
           {panel === 'quests' && <QuestPanel />}
           {panel === 'social' && <SocialPanel />}
+          {panel === 'ecovolt' && <EcoVoltPanel />}
         </div>
       </div>
     </div>

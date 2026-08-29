@@ -42,6 +42,7 @@ export function newGame(realNow: number, seed: number): GameState {
     // Munchkin the cat is every garden's first companion (and avatar).
     profile: { name: 'Gardener', avatar: 'munchkin_cat', showcase: [] },
     tutorialDone: false,
+    ecovoltLinked: false,
   };
 
   // One mature starter plant so the very first screen already shows life.

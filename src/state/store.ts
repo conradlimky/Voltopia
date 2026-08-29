@@ -59,6 +59,7 @@ function load(): GameState {
         // Magic-seed rework: old saves have `packages` but no magicSeeds/shower.
         parsed.magicSeeds ??= [];
         parsed.shower ??= { startedAt: null };
+        parsed.ecovoltLinked ??= false;
         delete parsed.packages;
         return parsed;
       }
@@ -87,7 +88,7 @@ export type Placement =
   | { kind: 'seed'; speciesId: string }
   | { kind: 'shelf'; itemId: string; speciesId: string; isPlant: boolean };
 
-export type Panel = 'inventory' | 'magicseeds' | 'guide' | 'quests' | 'shop' | 'social' | null;
+export type Panel = 'inventory' | 'magicseeds' | 'guide' | 'quests' | 'shop' | 'social' | 'ecovolt' | null;
 
 /** The grow-a-magic-seed mini-game flow. */
 export interface GrowingFlow {
@@ -156,6 +157,8 @@ interface Store {
   setWaterAllOpen: (open: boolean) => void;
   /** Munchkin-cat intro: mark finished (persisted). */
   finishTutorial: () => void;
+  /** Link (or unlink) the EcoVolt utility-data account (persisted). */
+  setEcovoltLinked: (linked: boolean) => void;
 
   toggleDev: () => void;
   devSetScale: (scale: number) => void;
@@ -446,6 +449,10 @@ export const useStore = create<Store>((set, get) => {
     finishTutorial: () => {
       const g = get().game;
       if (!g.tutorialDone) commit({ ...g, tutorialDone: true });
+    },
+    setEcovoltLinked: (linked) => {
+      const g = get().game;
+      if (g.ecovoltLinked !== linked) commit({ ...g, ecovoltLinked: linked });
     },
 
     toggleDev: () => set((s) => ({ devOpen: !s.devOpen })),
