@@ -10,7 +10,7 @@
  * lucks even higher (FORM_ODDS), and the reveal pays out the loot.
  */
 import { useEffect, useRef, useState } from 'react';
-import { GROWN_FORMS, GROW_GAME, type GrownForm } from '../config/balance';
+import { GROWN_FORMS, PROMOTE_CHANCE, PROMOTE_HOLD_MS, SEED_FLOOR, type GrownForm } from '../config/balance';
 import {
   COSMETIC_BY_ID,
   GNOME,
@@ -68,67 +68,81 @@ function GnomeBanner() {
   );
 }
 
-/** Which form a given growth-point total has reached. */
-function formForPoints(points: number): GrownForm {
-  let form: GrownForm = 'seedling';
-  for (const f of GROWN_FORMS) {
-    if (points >= GROW_GAME.formThreshold[f]) form = f;
-  }
-  return form;
-}
-
 function GrowGame() {
   const flow = useStore((s) => s.growing);
   if (!flow) return null;
   return <GrowGameInner key={flow.seed.id} />;
 }
 
+/** Stage index: 0 = bare seed, 1..4 = the four forms. */
+function stageOf(form: GrownForm | null): number {
+  return form ? GROWN_FORMS.indexOf(form) + 1 : 0;
+}
+
 function GrowGameInner() {
   const flow = useStore((s) => s.growing)!;
-  const finishGrowing = useStore((s) => s.finishGrowing);
+  const waterMagicSeed = useStore((s) => s.waterMagicSeed);
+  const harvestSeed = useStore((s) => s.harvestSeed);
   const closeGrowing = useStore((s) => s.closeGrowing);
 
-  // Growth state lives in refs so the RAF loop is created ONCE and never
-  // tears down mid-grow; component state mirrors it for rendering.
-  const pointsRef = useRef(0);
-  const canRef = useRef(GROW_GAME.canCapacityMs);
-  const holding = useRef(false);
-  const [points, setPoints] = useState(0);
-  const [can, setCan] = useState(GROW_GAME.canCapacityMs);
+  const [charge, setCharge] = useState(0); // 0..1 toward the next promotion
   const [heldNow, setHeldNow] = useState(false);
+  const [flash, setFlash] = useState<'up' | 'settle' | null>(null);
+  const holding = useRef(false);
+  const chargeRef = useRef(0);
   const last = useRef(0);
 
   const r = MAGIC_SEED_RARITY[flow.seed.rarity];
-  const reached = formForPoints(points);
   const result = flow.result;
+  const current = flow.current;
+  const locked = flow.locked;
+  const curStage = stageOf(current);
 
+  // What the NEXT charge is working toward.
+  const nextForm: GrownForm | null = curStage < 4 ? GROWN_FORMS[curStage] : null;
+  const floorStage = stageOf(SEED_FLOOR[flow.seed.rarity]);
+  const nextIsGuaranteed = nextForm !== null && curStage + 1 <= floorStage;
+  const nextChance = nextForm ? PROMOTE_CHANCE[nextForm] : 0;
+  const chargeMs = nextForm ? PROMOTE_HOLD_MS[nextForm] : 0;
+
+  const formDef = current ? GROWN_FORM_DEF[current] : null;
+  const seedArt = current ? formDef!.art : 'magic_seed';
+
+  // The charge loop: while holding, fill toward chargeMs; on completion fire
+  // one promotion attempt through the engine. setInterval (not rAF) so it
+  // keeps running even when the tab is backgrounded.
   useEffect(() => {
-    if (result) return;
-    // A short interval (not rAF) drives growth: rAF is paused when the tab
-    // isn't visible, which would stall the mini-game; setInterval keeps
-    // ticking, and the performance.now() delta keeps the rate accurate.
+    if (result || locked || nextForm === null) return;
     last.current = performance.now();
     const iv = setInterval(() => {
       const now = performance.now();
-      const dt = Math.min(0.2, (now - last.current) / 1000);
+      const dt = now - last.current;
       last.current = now;
-      if (holding.current && canRef.current > 0) {
-        pointsRef.current += GROW_GAME.pointsPerSecond * dt;
-        canRef.current = Math.max(0, canRef.current - dt * 1000);
+      if (holding.current) {
+        chargeRef.current = Math.min(chargeMs, chargeRef.current + dt);
+        if (chargeRef.current >= chargeMs) {
+          // fire the attempt
+          chargeRef.current = 0;
+          setCharge(0);
+          const res = waterMagicSeed();
+          if (res) {
+            setFlash(res.promoted ? 'up' : 'settle');
+            setTimeout(() => setFlash(null), res.promoted ? 500 : 1200);
+            if (!res.promoted) holding.current = false;
+          }
+          return;
+        }
       } else {
-        pointsRef.current = Math.max(0, pointsRef.current - GROW_GAME.idleDrainPerSecond * dt);
-        canRef.current = Math.min(
-          GROW_GAME.canCapacityMs,
-          canRef.current + (dt * 1000 * GROW_GAME.canCapacityMs) / GROW_GAME.canRefillMs,
-        );
+        // ease the charge back down when not holding (keeps the suspense)
+        chargeRef.current = Math.max(0, chargeRef.current - dt * 1.5);
       }
-      setPoints(pointsRef.current);
-      setCan(canRef.current);
+      setCharge(chargeRef.current / chargeMs);
     }, 40);
     return () => clearInterval(iv);
-  }, [result]);
+  }, [result, locked, nextForm, chargeMs, waterMagicSeed]);
 
   const press = () => {
+    if (locked || nextForm === null) return;
     holding.current = true;
     setHeldNow(true);
   };
@@ -137,14 +151,11 @@ function GrowGameInner() {
     setHeldNow(false);
   };
 
-  const maxThreshold = GROW_GAME.formThreshold.huge_tree;
-  const barPct = Math.min(100, (points / maxThreshold) * 100);
-  const formDef = GROWN_FORM_DEF[reached];
-  const formArt = points < GROW_GAME.formThreshold.seedling ? 'magic_seed' : formDef.art;
-  const canEmptyPct = Math.round((can / GROW_GAME.canCapacityMs) * 100);
+  const canWater = !locked && nextForm !== null;
+  const seedScale = 0.85 + curStage * 0.07 + charge * 0.05;
 
   return (
-    <div className="absolute inset-0 z-40 flex flex-col items-center justify-center overflow-hidden bg-night/95 select-none">
+    <div className="bg-night/95 absolute inset-0 z-40 flex flex-col items-center justify-center overflow-hidden select-none">
       {/* rays */}
       <div className="pointer-events-none absolute top-[42%] left-1/2" style={{ animation: 'rays-spin 50s linear infinite', transformOrigin: 'center' }}>
         <svg width="1200" height="1200" viewBox="-600 -600 1200 1200" style={{ transform: 'translate(-50%,-50%)' }}>
@@ -155,70 +166,71 @@ function GrowGameInner() {
       </div>
 
       {result ? (
-        <Reveal
-          form={result.form}
-          rewards={result.rewards}
-          rarity={flow.seed.rarity}
-          onClose={closeGrowing}
-        />
+        <Reveal form={result.form} rewards={result.rewards} rarity={flow.seed.rarity} onClose={closeGrowing} />
       ) : (
         <div className="relative flex h-full w-full flex-col items-center justify-between py-10">
           <div className="text-center">
             <div className="flex items-center justify-center gap-2 text-sm font-bold text-cream/90">
-              <Sprite id={GNOME.art} size={28} /> Growing a
-              <span style={{ color: r.color }}>{r.label}</span> seed
+              <Sprite id={GNOME.art} size={28} /> Growing a <span style={{ color: r.color }}>{r.label}</span> seed
             </div>
-            <div className="mt-1 font-display text-2xl text-cream">{formDef.name}</div>
-            <div className="text-xs text-cream/60">{formDef.tierLabel}</div>
+            <div className="font-display mt-1 text-2xl text-cream">{current ? formDef!.name : 'Magic Seed'}</div>
+            <div className="text-xs text-cream/60">
+              {locked
+                ? 'Settled — this is your harvest.'
+                : nextForm === null
+                  ? 'Fully grown!'
+                  : nextIsGuaranteed
+                    ? `Watering to ${GROWN_FORM_DEF[nextForm].name} — guaranteed`
+                    : `Watering to ${GROWN_FORM_DEF[nextForm].name} — ${Math.round(nextChance * 100)}% chance`}
+            </div>
           </div>
 
-          {/* the egg-like seed, centre */}
-          <div className="relative flex items-center justify-center">
+          {/* the egg-like seed with a circular charge ring */}
+          <div className="relative flex h-52 w-52 items-center justify-center">
+            <div className="absolute h-52 w-52 rounded-full" style={{ background: `radial-gradient(circle, ${r.glow} 0%, transparent 70%)` }} />
+            {/* charge ring */}
+            {canWater && (
+              <svg className="absolute inset-0 -rotate-90" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="46" fill="none" stroke="rgba(245,239,216,0.15)" strokeWidth="3" />
+                <circle
+                  cx="50"
+                  cy="50"
+                  r="46"
+                  fill="none"
+                  stroke={nextIsGuaranteed ? '#a4c274' : r.color}
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                  strokeDasharray={2 * Math.PI * 46}
+                  strokeDashoffset={2 * Math.PI * 46 * (1 - charge)}
+                  style={{ transition: 'stroke-dashoffset 0.05s linear' }}
+                />
+              </svg>
+            )}
             <div
-              className="absolute h-56 w-56 rounded-full"
-              style={{ background: `radial-gradient(circle, ${r.glow} 0%, transparent 70%)` }}
-            />
-            <div className={heldNow ? 'anim-glow' : undefined} style={{ transform: `scale(${0.9 + Math.min(0.5, points / maxThreshold)})`, transition: 'transform 0.2s' }}>
-              <Sprite id={formArt} size={130} />
+              className={`${heldNow ? 'anim-glow' : ''} ${flash === 'up' ? 'anim-pop' : ''}`}
+              style={{ transform: `scale(${seedScale})`, transition: 'transform 0.25s cubic-bezier(0.34,1.56,0.64,1)' }}
+            >
+              <Sprite id={seedArt} size={130} />
             </div>
-            {/* pour droplets when holding */}
+            {flash === 'settle' && (
+              <div className="absolute -bottom-2 rounded-full bg-terra/90 px-3 py-1 text-xs font-bold text-white">
+                It settled here!
+              </div>
+            )}
             {heldNow && (
-              <div className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2">
+              <div className="pointer-events-none absolute -top-1 left-1/2 -translate-x-1/2">
                 {[0, 1, 2].map((i) => (
-                  <span
-                    key={i}
-                    className="absolute h-2 w-2 rounded-full bg-pond"
-                    style={{ left: (i - 1) * 12, animation: `droplet 0.6s ease-in ${i * 0.12}s infinite` }}
-                  />
+                  <span key={i} className="bg-pond absolute h-2 w-2 rounded-full" style={{ left: (i - 1) * 12, animation: `droplet 0.6s ease-in ${i * 0.12}s infinite` }} />
                 ))}
               </div>
             )}
           </div>
 
-          {/* growth bar with form ticks */}
-          <div className="w-72">
-            <div className="relative h-4 w-full rounded-full border-2 border-cream/40 bg-black/30">
-              <div className="h-full rounded-full bg-gradient-to-r from-leaf-mist to-leaf" style={{ width: `${barPct}%`, transition: 'width 0.1s' }} />
-              {GROWN_FORMS.map((f) => (
-                <span
-                  key={f}
-                  className="absolute top-1/2 h-3 w-0.5 -translate-y-1/2 bg-cream/40"
-                  style={{ left: `${(GROW_GAME.formThreshold[f] / maxThreshold) * 100}%` }}
-                />
-              ))}
-            </div>
-            <div className="mt-1 flex justify-between text-[9px] font-bold text-cream/50 uppercase">
-              <span>seedling</span>
-              <span>sapling</span>
-              <span>tree</span>
-              <span>huge</span>
-            </div>
-          </div>
-
-          {/* the watering can — press & hold (all input kinds, capture) */}
+          {/* the watering can — press & hold */}
           <div className="flex flex-col items-center gap-2">
             <button
-              className="flex h-24 w-24 touch-none items-center justify-center rounded-full border-4 border-cream/60 bg-paper/95 shadow-lg select-none active:scale-95"
+              className="border-cream/60 bg-paper/95 flex h-24 w-24 touch-none items-center justify-center rounded-full border-4 shadow-lg select-none active:scale-95 disabled:opacity-40"
+              disabled={!canWater}
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture?.(e.pointerId);
                 press();
@@ -228,26 +240,27 @@ function GrowGameInner() {
               onMouseDown={press}
               onMouseUp={release}
               onMouseLeave={release}
-              onTouchStart={press}
+              onTouchStart={(e) => {
+                e.preventDefault();
+                press();
+              }}
               onTouchEnd={release}
-              style={{ opacity: can <= 0 ? 0.5 : 1 }}
             >
               <span className={heldNow ? 'anim-shake' : undefined}>
                 <Sprite id="watering_can" size={64} />
               </span>
             </button>
-            <div className="h-1.5 w-24 rounded-full bg-black/30">
-              <div className="h-1.5 rounded-full bg-pond" style={{ width: `${canEmptyPct}%` }} />
+            <div className="text-xs font-bold text-cream/70">
+              {canWater ? 'Press & hold to water' : locked ? 'No more watering' : 'Fully grown'}
             </div>
-            <div className="text-xs font-bold text-cream/70">Press & hold to water</div>
           </div>
 
           <button
             className="ds-pill bg-leaf px-6 py-2.5 font-bold text-white shadow-md hover:brightness-105 disabled:opacity-40"
-            disabled={points < GROW_GAME.formThreshold.seedling}
-            onClick={() => finishGrowing(reached)}
+            disabled={current === null}
+            onClick={harvestSeed}
           >
-            Harvest {formDef.name}
+            {current ? `Harvest ${formDef!.name}` : 'Water it first'}
           </button>
         </div>
       )}

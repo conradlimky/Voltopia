@@ -22,8 +22,8 @@ import {
 } from './actions';
 import { recordVisitor } from './guide';
 import { completeDaily, finishShower, startShower, submitElectricityBill, submitWaterBill } from './quests';
-import { growMagicSeed } from './magicSeeds';
-import { SHOWER } from '../config/balance';
+import { attemptPromote, growMagicSeed } from './magicSeeds';
+import { SHOWER, SEED_FLOOR } from '../config/balance';
 import { correlation, dHash, hammingHex } from '../capture/verification';
 
 const T0 = new Date(2026, 7, 1, 10, 0, 0).getTime(); // 10:00 local, daytime
@@ -333,35 +333,58 @@ describe('quests — evidence scales, never gates', () => {
 });
 
 describe('magic seeds', () => {
-  it('a legendary seed grown to a huge tree pays multiple rewards including a legendary plant', () => {
+  it('harvest pays that form\'s loot: huge tree pays several, seedling pays one', () => {
     let s = base(T0);
     s = submitWaterBill(s, { cubicMetres: 4, householdSize: 2, days: 30 }, T0).state;
     const seed = s.magicSeeds.at(-1)!;
     expect(seed.rarity).toBe('legendary');
-    const { state, result } = growMagicSeed(s, seed.id, 'huge_tree');
-    expect(result).not.toBeNull();
-    expect(result!.form).toBe('huge_tree');
-    expect(result!.rewards.length).toBeGreaterThan(1); // huge tree pays several
-    expect(state.magicSeeds).toHaveLength(0); // consumed
+    const huge = growMagicSeed(s, seed.id, 'huge_tree');
+    expect(huge.result!.form).toBe('huge_tree');
+    expect(huge.result!.rewards.length).toBeGreaterThan(1); // FORM_LOOT huge = 3 rolls
+    expect(huge.state.magicSeeds).toHaveLength(0); // consumed
+
+    const one = growMagicSeed(s, seed.id, 'seedling');
+    expect(one.result!.rewards).toHaveLength(1);
   });
 
-  it('reward count matches the ROLLED form (seedling/sapling = 1, tree = 2, huge = 3)', () => {
+  it('promotions up to the seed floor are GUARANTEED (legendary → huge tree every time)', () => {
     let s = base(T0);
-    s = completeDaily(s, 'aircon_25', 1, T0).state; // common seed
+    s = submitWaterBill(s, { cubicMetres: 4, householdSize: 2, days: 30 }, T0).state; // legendary
     const seed = s.magicSeeds.at(-1)!;
-    expect(seed.rarity).toBe('common');
-    const { result } = growMagicSeed(s, seed.id, 'seedling');
-    const expected = { seedling: 1, sapling: 1, tree: 2, huge_tree: 3 }[result!.form];
-    expect(result!.rewards).toHaveLength(expected);
+    expect(SEED_FLOOR[seed.rarity]).toBe('huge_tree');
+    // Walk seed → seedling → sapling → tree → huge, all guaranteed.
+    let form: 'seedling' | 'sapling' | 'tree' | 'huge_tree' | null = null;
+    for (const expected of ['seedling', 'sapling', 'tree', 'huge_tree'] as const) {
+      const res = attemptPromote(s, seed.id, form);
+      expect(res.guaranteed).toBe(true);
+      expect(res.promoted).toBe(true);
+      expect(res.form).toBe(expected);
+      s = res.state;
+      form = res.form as typeof form;
+    }
+    // At huge tree, no further promotion.
+    const capped = attemptPromote(s, seed.id, 'huge_tree');
+    expect(capped.locked).toBe(true);
+    expect(capped.promoted).toBe(false);
   });
 
-  it('the grown form never drops below what the player reached', () => {
+  it('a common seed reaches its seedling floor for free, then GAMBLES above it', () => {
     let s = base(T0);
-    s = completeDaily(s, 'aircon_25', 3, T0).state; // rare seed
+    s = completeDaily(s, 'aircon_25', 1, T0).state; // common seed → floor seedling
     const seed = s.magicSeeds.at(-1)!;
-    // Force a huge tree by reaching it; odds re-normalise over >= reached.
-    const { result } = growMagicSeed(s, seed.id, 'huge_tree');
-    expect(result!.form).toBe('huge_tree');
+    expect(SEED_FLOOR[seed.rarity]).toBe('seedling');
+    // seed → seedling is guaranteed (within floor).
+    const toSeedling = attemptPromote(s, seed.id, null);
+    expect(toSeedling.guaranteed).toBe(true);
+    expect(toSeedling.form).toBe('seedling');
+    // seedling → sapling is a gamble (above floor): it advances the RNG.
+    const gamble = attemptPromote(toSeedling.state, seed.id, 'seedling');
+    expect(gamble.guaranteed).toBe(false);
+    expect(gamble.chance).toBeLessThan(1);
+    expect(gamble.state.rng.counter).toBe(toSeedling.state.rng.counter + 1);
+    // Whatever the roll, the form only stays or advances, never drops.
+    expect(['seedling', 'sapling']).toContain(gamble.form);
+    if (!gamble.promoted) expect(gamble.locked).toBe(true); // a fail settles it
   });
 });
 

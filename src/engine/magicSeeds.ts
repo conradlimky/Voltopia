@@ -13,9 +13,10 @@
  */
 import {
   FORM_LOOT,
-  FORM_ODDS,
   GROWN_FORMS,
   LOOT_COINS,
+  PROMOTE_CHANCE,
+  SEED_FLOOR,
   type GrownForm,
   type SeedRarity,
 } from '../config/balance';
@@ -42,21 +43,59 @@ export function grantMagicSeed(
   };
 }
 
-/** Roll which form a seed of this rarity reaches, biased by achieved growth. */
-export function rollForm(rarity: SeedRarity, draws: Draws, reached: GrownForm): GrownForm {
-  // The mini-game guarantees at least `reached`; odds decide if it lucks higher.
-  const odds = FORM_ODDS[rarity];
-  const reachedIdx = GROWN_FORMS.indexOf(reached);
-  // Re-normalise odds over forms >= reached (you never drop below what you grew).
-  const eligible = GROWN_FORMS.slice(reachedIdx);
-  const total = eligible.reduce((s, f) => s + odds[f], 0);
-  if (total <= 0) return reached;
-  let r = draws.next() * total;
-  for (const f of eligible) {
-    r -= odds[f];
-    if (r <= 0) return f;
+/** Stage index: 0 = bare seed, 1..4 = the four forms. */
+function stageOf(form: GrownForm | null): number {
+  return form ? GROWN_FORMS.indexOf(form) + 1 : 0;
+}
+
+export interface PromoteResult {
+  state: GameState;
+  promoted: boolean;
+  /** The seed's form after this attempt (unchanged on failure). */
+  form: GrownForm | null;
+  /** Guaranteed (within the seed's floor) rather than a gamble. */
+  guaranteed: boolean;
+  /** No further watering possible (settled by a failed gamble, or maxed). */
+  locked: boolean;
+  /** The success chance that was rolled (1 for guaranteed). */
+  chance: number;
+}
+
+/**
+ * Resolve ONE watering charge: attempt to promote the seed from `current` to
+ * the next form. Promotions up to the seed's floor always succeed; above the
+ * floor they gamble on PROMOTE_CHANCE, and a failure locks the seed.
+ * Deterministic — a gamble advances the persisted RNG counter.
+ */
+export function attemptPromote(
+  state: GameState,
+  seedId: string,
+  current: GrownForm | null,
+): PromoteResult {
+  const seed = state.magicSeeds.find((s) => s.id === seedId);
+  const cur = stageOf(current);
+  if (!seed || cur >= 4) {
+    return { state, promoted: false, form: current, guaranteed: false, locked: true, chance: 0 };
   }
-  return eligible[eligible.length - 1];
+  const nextForm = GROWN_FORMS[cur]; // the form we'd promote INTO (stage cur+1)
+  const floorStage = stageOf(SEED_FLOOR[seed.rarity]);
+  const guaranteed = cur + 1 <= floorStage;
+
+  if (guaranteed) {
+    return { state, promoted: true, form: nextForm, guaranteed: true, locked: false, chance: 1 };
+  }
+  const draws = new Draws(state.rng.seed, state.rng.counter);
+  const chance = PROMOTE_CHANCE[nextForm];
+  const promoted = draws.next() < chance;
+  const next: GameState = { ...state, rng: { ...state.rng, counter: draws.counter } };
+  return {
+    state: next,
+    promoted,
+    form: promoted ? nextForm : current,
+    guaranteed: false,
+    locked: !promoted, // a failed gamble settles the seed here
+    chance,
+  };
 }
 
 function seedOfRarity(draws: Draws, rarity: 'common' | 'uncommon' | 'rare' | 'legendary', shopOnly = false): string {
@@ -121,19 +160,19 @@ function applyLootEntry(draft: GameState, entry: string, draws: Draws): LootResu
 }
 
 /**
- * Finish growing a magic seed: remove it, roll its final form from the growth
- * the player achieved, then pay out that form's loot (one or more rewards).
+ * Harvest a fully-grown magic seed at the form the mini-game settled on
+ * (the promotion RNG already happened per-charge in attemptPromote): remove
+ * the seed and pay out that form's loot (one or more rewards).
  */
 export function growMagicSeed(
   state: GameState,
   seedId: string,
-  reached: GrownForm,
+  form: GrownForm,
 ): { state: GameState; result: GrowResult | null } {
   const seed = state.magicSeeds.find((s) => s.id === seedId);
   if (!seed) return { state, result: null };
 
   const draws = new Draws(state.rng.seed, state.rng.counter);
-  const form = rollForm(seed.rarity, draws, reached);
 
   const draft: GameState = {
     ...state,

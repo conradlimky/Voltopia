@@ -38,7 +38,7 @@ import {
   submitWaterBill,
   type QuestResult,
 } from '../engine/quests';
-import { growMagicSeed } from '../engine/magicSeeds';
+import { attemptPromote, growMagicSeed, type PromoteResult } from '../engine/magicSeeds';
 import type { GameState, GrowResult, MagicSeedInstance } from '../engine/types';
 import type { GrownForm, SeedRarity } from '../config/balance';
 
@@ -92,8 +92,13 @@ export type Panel = 'inventory' | 'magicseeds' | 'guide' | 'quests' | 'shop' | '
 /** The grow-a-magic-seed mini-game flow. */
 export interface GrowingFlow {
   seed: MagicSeedInstance;
-  /** Live growth points accrued this session (UI-owned, not persisted). */
-  result?: GrowResult; // set once grown, drives the reveal
+  /** Current grown form (null = still a bare seed). */
+  current: GrownForm | null;
+  /** No more watering — settled by a failed gamble or maxed at huge tree. */
+  locked: boolean;
+  /** The last charge's outcome, for a brief success/fail flash in the UI. */
+  lastAttempt?: PromoteResult;
+  result?: GrowResult; // set once harvested, drives the reveal
 }
 
 interface Store {
@@ -137,7 +142,10 @@ interface Store {
   submitLabel_: (questId: 'appliance_4_ticks' | 'fitting_2_ticks', hash: string) => QuestResult;
   // magic seeds
   startGrowing: (seedId: string) => void;
-  finishGrowing: (reached: GrownForm) => void;
+  /** Run one watering charge — attempt a promotion; returns the outcome. */
+  waterMagicSeed: () => PromoteResult | null;
+  /** Harvest the seed at its current form and reveal the loot. */
+  harvestSeed: () => void;
   closeGrowing: () => void;
   clearSeedBanner: () => void;
   // shower mission
@@ -385,15 +393,25 @@ export const useStore = create<Store>((set, get) => {
     startGrowing: (seedId) => {
       const seed = get().game.magicSeeds.find((s) => s.id === seedId);
       if (!seed) return;
-      set({ growing: { seed }, seedBanner: null });
+      set({ growing: { seed, current: null, locked: false }, seedBanner: null });
     },
-    finishGrowing: (reached) => {
+    waterMagicSeed: () => {
       const flow = get().growing;
-      if (!flow || flow.result) return;
-      const { state, result } = growMagicSeed(get().game, flow.seed.id, reached);
+      if (!flow || flow.locked || flow.result) return null;
+      const res = attemptPromote(get().game, flow.seed.id, flow.current);
+      commit(res.state); // persists the RNG advance on a gamble
+      set({
+        growing: { ...flow, current: res.form, locked: res.locked, lastAttempt: res },
+      });
+      return res;
+    },
+    harvestSeed: () => {
+      const flow = get().growing;
+      if (!flow || flow.result || flow.current === null) return;
+      const { state, result } = growMagicSeed(get().game, flow.seed.id, flow.current);
       if (!result) return;
       commit(state);
-      set({ growing: { seed: flow.seed, result } });
+      set({ growing: { ...flow, result } });
     },
     closeGrowing: () => set({ growing: null }),
     clearSeedBanner: () => set({ seedBanner: null }),

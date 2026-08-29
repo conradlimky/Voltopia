@@ -26,11 +26,16 @@
 - Rewards are MAGIC SEEDS, not parcels. One deliverer: the Garden Gnome
   (src/ui/art.tsx `gnome`). Mission tier → seed rarity (common/rare/epic/
   legendary) in balance.ts (MAGIC_SEED_BY_*). Seeds wait in the "Magic Seeds"
-  tab; growing them is a hold-to-water mini-game (src/ui/GnomeLayer.tsx) whose
-  reached FORM (seedling/sapling/tree/huge_tree, FORM_ODDS biased by rarity)
-  decides loot from FORM_LOOT (tree/huge pay multiple rewards). The grow loop
-  uses setInterval, NOT requestAnimationFrame (rAF pauses when the tab is
-  hidden). Engine: src/engine/magicSeeds.ts. The four old traders are gone.
+  tab; growing is a press-and-hold gacha (src/ui/GnomeLayer.tsx). Each seed
+  rarity has a GUARANTEED floor form (SEED_FLOOR: common→seedling … legendary→
+  huge_tree — a legendary seed ALWAYS makes a huge tree). Each watering charge
+  runs ONE promotion check (engine attemptPromote): promotions up to the floor
+  always succeed; above the floor they gamble on PROMOTE_CHANCE (Brawl-Stars
+  odds) and the first failure LOCKS the seed there. Higher promotions charge
+  longer (PROMOTE_HOLD_MS) for suspense. There is NO growth bar — a circular
+  charge ring + the seed's grow animation only. growMagicSeed pays FORM_LOOT
+  for the settled form (tree/huge pay multiple rewards). The charge loop uses
+  setInterval, NOT rAF (rAF pauses in hidden tabs). The four traders are gone.
 - OCR mission verification is Tesseract.js, fully on-device, self-hosted from
   /public/tess (worker + wasm + eng model — do not delete). Rules live in
   balance.ts OCR_RULES; it UPGRADES a photo to auto-verified and never gates

@@ -216,17 +216,53 @@ export type GrownForm = 'seedling' | 'sapling' | 'tree' | 'huge_tree';
 export const GROWN_FORMS: GrownForm[] = ['seedling', 'sapling', 'tree', 'huge_tree'];
 
 /**
- * Form odds by seed rarity. Each seed rarity centres on its "own" form but
- * can drift up or down — a common magic seed usually sprouts a seedling but
- * might luck into a sapling; a legendary almost always reaches a huge tree.
- * Rows must sum to 1.
+ * The seed's rarity GUARANTEES a floor form — a legendary seed always sprouts
+ * a huge tree (legendary), an epic always a tree, and so on. That's the point:
+ * the reward you earned is the reward you get.
  */
-export const FORM_ODDS: Record<SeedRarity, Record<GrownForm, number>> = {
-  common:    { seedling: 0.70, sapling: 0.24, tree: 0.05, huge_tree: 0.01 },
-  rare:      { seedling: 0.22, sapling: 0.56, tree: 0.19, huge_tree: 0.03 },
-  epic:      { seedling: 0.05, sapling: 0.25, tree: 0.55, huge_tree: 0.15 },
-  legendary: { seedling: 0.01, sapling: 0.09, tree: 0.40, huge_tree: 0.50 },
+export const SEED_FLOOR: Record<SeedRarity, GrownForm> = {
+  common: 'seedling',
+  rare: 'sapling',
+  epic: 'tree',
+  legendary: 'huge_tree',
 };
+
+/**
+ * Growing is a hold-to-water gacha (Brawl Stars Starr-Drop style). Each
+ * watering "charge" runs ONE promotion check to the next form. Promotions up
+ * to the seed's floor always succeed; promotions ABOVE the floor are a gamble
+ * with these odds, and the FIRST failure settles the seed there for good — so
+ * you can push a common seed toward legendary, but almost never make it.
+ *
+ * Per-step odds → cumulative reach-huge-tree from each seed rarity:
+ *   common (floor seedling): .45·.26·.12 ≈ 1.4%   (Starr-Drop-legendary rare)
+ *   rare   (floor sapling):  .26·.12     ≈ 3.1%
+ *   epic   (floor tree):     .12         = 12%
+ *   legendary (floor huge):  guaranteed  = 100%
+ */
+export const PROMOTE_CHANCE: Record<GrownForm, number> = {
+  seedling: 1.0, // a seed always sprouts to at least a seedling
+  sapling: 0.45,
+  tree: 0.26,
+  huge_tree: 0.12,
+};
+
+/**
+ * Charge time (ms of continuous watering) each promotion needs before its
+ * check fires. Higher tiers take LONGER — the epic→legendary charge is the
+ * longest, to draw out the suspense. Applies to guaranteed and gambled
+ * promotions alike.
+ */
+export const PROMOTE_HOLD_MS: Record<GrownForm, number> = {
+  seedling: 900,
+  sapling: 1500,
+  tree: 2300,
+  huge_tree: 3400,
+};
+
+/** Growth stages, bare seed first. Index 0 = seed, 1..4 = the four forms. */
+export const GROW_STAGES = ['seed', ...GROWN_FORMS] as const;
+export type GrowStage = (typeof GROW_STAGES)[number];
 
 /**
  * Loot pools by grown FORM. `rolls` = how many independent draws the form
@@ -281,24 +317,6 @@ export const LOOT_COINS = {
   coins_med: { min: 25, max: 50 },
   coins_big: { min: 60, max: 120 },
 } as const;
-
-/**
- * Hold-to-water mini-game. The seed accrues "growth" while the player holds
- * the watering can; releasing pauses it. Reaching a form's threshold locks it
- * in as the FLOOR — you keep watering to gamble upward, but the FORM_ODDS
- * ceiling for the seed's rarity caps how high it can realistically go.
- */
-export const GROW_GAME = {
-  /** Growth points needed to reach each form (cumulative). */
-  formThreshold: { seedling: 100, sapling: 240, tree: 430, huge_tree: 680 } as Record<GrownForm, number>,
-  /** Growth points added per second of holding the can. */
-  pointsPerSecond: 120,
-  /** Small idle drain when NOT holding, so it feels like effort. */
-  idleDrainPerSecond: 14,
-  /** The can must fill from this reservoir; refills between holds. */
-  canCapacityMs: 2600,
-  canRefillMs: 1400,
-};
 
 /** Which seed rarity each source grants. */
 export const MAGIC_SEED_BY_EVIDENCE: Record<EvidenceTier, SeedRarity> = {
