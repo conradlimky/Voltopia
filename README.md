@@ -59,5 +59,12 @@ evidence tiers, personal baselines and bill benchmarks · four trader tiers
 with escalating package ceremonies · shop, bramble clearing, expansions ·
 dev/demo panel · 31 engine tests.
 
-Not built yet (P1): profile & friends, Ecovolt mock connection screen,
-peephole panel / phone-widget mock, onboarding.
+**Mobile format & art:** portrait phone layout (letterboxed on desktop), all
+tabs as bottom sheets (tree button → Shop / Quests / Social / Profile / Field
+Guide), and ~80 original cartoony vector sprites in
+[src/ui/art.tsx](src/ui/art.tsx) — no platform emoji anywhere. Theme tokens
+live in the `@theme` block of [src/index.css](src/index.css), staged for the
+"Habitat Garden States" design file (import pending — see CLAUDE.md).
+
+Not built yet (P1): friends backend (Social tab ships with demo data),
+Ecovolt mock connection screen, peephole panel / phone-widget mock, onboarding.

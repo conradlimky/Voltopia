@@ -6,6 +6,16 @@
 - No <input type="file"> in any capture flow. Camera stream only.
 - Plants never die. Dormant is recoverable and costs nothing already earned.
 - Every step must end in something demonstrable.
+- NO platform emoji anywhere in the UI. All art is hand-drawn cartoony SVG in
+  src/ui/art.tsx (sprite id = species id). Monochrome text glyphs (✓ ✕) are fine.
+- Mobile phone format: portrait scene (viewBox 1000×1600) inside .phone-frame;
+  desktop letterboxes the sides. Never revert to landscape.
+- Theme tokens live in the @theme block of src/index.css. The intended final
+  theme is the "Habitat Garden States" Claude Design project
+  (https://claude.ai/design/p/2ea21056-13df-4fc7-93fe-784c5428421a) — NOT yet
+  imported (needs /design-login in an interactive session, or the exported
+  .dc.html + _ds bundle dropped into docs/design/). When it lands, apply it as
+  a token + layout pass in index.css and art.tsx colors only.
 
 ## Source of truth, in precedence order
 1. `docs/ECONOMY.md` — solved economy, slot layout, two-stage spawn, shelving
