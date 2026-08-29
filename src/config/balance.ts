@@ -276,3 +276,103 @@ export const TRADER_BY_EVIDENCE: Record<EvidenceTier, TraderTier> = {
 
 export const MAX_NOTIFICATIONS_PER_DAY = 3;
 export const WIDGET_CYCLE_MS = 15 * MIN;
+
+/* ═════════════════════════════════════════════════════════════════════════
+   BUILD-SESSION ADDITIONS
+   Tunables introduced during implementation. Everything below follows the
+   same law as everything above: components import these, never inline them.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/**
+ * Tag contribution by growth stage. Scheme §6 only defines mature (full) and
+ * dormant (0); partial contribution for younger stages makes cause-and-effect
+ * visible in the first session (§19: "be generous at the start").
+ */
+export const STAGE_TAG_MULTIPLIER = {
+  seed: 0,
+  sprout: 0.5,
+  growing: 0.75,
+  mature: 1,
+} as const;
+
+/**
+ * Shop seed prices (ECONOMY.md sink #2: "Seeds — 20–200 from the shop").
+ * Only species flagged `inShop` are purchasable — rare and legendary seeds
+ * come ONLY from packages (scheme §4; load-bearing for the pitch).
+ */
+export const SEED_PRICES: Partial<Record<Rarity, number>> = {
+  common: 20,
+  uncommon: 70,
+};
+
+/** Coins result when a package loot roll lands on 'coins'. */
+export const PACKAGE_COINS = { min: 15, max: 40 };
+
+/** Night window (local game time) for night-only creatures and night tags. */
+export const NIGHT = { startHour: 19, endHour: 7 };
+
+/**
+ * Catch-up safety valve. At TIME_SCALE 1440 a long-closed tab could imply
+ * hundreds of thousands of ticks; beyond this cap we fast-forward the tick
+ * cursor. Normal play (30-min ticks, days away) never comes near it.
+ */
+export const MAX_CATCHUP_TICKS = 2000;
+
+/**
+ * First-session generosity (§19: fill 4 slots, record 3 creatures inside
+ * 10 minutes). For the first hour of a save the spawn tick runs faster.
+ */
+export const EARLY_SPAWN = { untilMs: 1 * HOUR, tickMs: 5 * MIN };
+
+/**
+ * Scheme §7: "an empty garden should feel empty." A creature is only
+ * eligible to spawn once the garden has at least one point in a tag it
+ * prefers (in addition to any hard requirement).
+ */
+export const SPAWN_REQUIRES_AFFINITY = true;
+
+/**
+ * UI: a plant is "thirsty soon" in the last quarter of its window. Water-all
+ * defaults to dormant + thirsty-soon (ECONOMY.md open item: confirmation,
+ * never a silent 61-coin tap).
+ */
+export const WATER_SOON_FRACTION = 0.25;
+
+/** Paired capture (evidence tier 3): two frames, same scene, tight window. */
+export const PAIRED_CAPTURE = {
+  windowMs: 60_000,
+  /**
+   * Deliberately lenient — a genuinely dark or glossy frame carries little
+   * structure; this is a plausibility check, not a verdict (see chat notes).
+   */
+  minCorrelation: 0.3,
+};
+
+/** dHash duplicate rejection: Hamming distance ≤ this = same photo reused. */
+export const DHASH_DUPLICATE_DISTANCE = 10;
+
+/**
+ * Benchmark quest → trader tier (scheme §10/§11): the two bill quests summon
+ * the Wizard; the two label quests summon the Night Market.
+ */
+export const BENCHMARK_TRADER: Record<keyof typeof BENCHMARK_QUEST_COINS, TraderTier> = {
+  water_under_130L: 'wizard',
+  electricity_under_average: 'wizard',
+  appliance_4_ticks: 'night_market',
+  fitting_2_ticks: 'night_market',
+};
+
+/** Scheme §11: first record of a common creature summons the Postman. */
+export const FIRST_RECORD_TRADER: Partial<Record<Rarity, TraderTier>> = {
+  common: 'postman',
+};
+
+/** Starter kit (§19). Species ids refer to src/config/content.ts. */
+export const STARTER = {
+  seeds: { grass_tuft: 2, sunflower: 1 } as Record<string, number>,
+  /** One mature plant pre-placed so the very first screen shows life. */
+  maturePlaced: 'grass_tuft',
+};
+
+/** Toast auto-dismiss. */
+export const TOAST_MS = 4200;
