@@ -11,8 +11,8 @@
  */
 import type { JSX } from 'react';
 
-/* ── shared ink & palette ─────────────────────────────────────────── */
-const INK = '#463527';
+/* ── shared ink & palette (design-system ink) ─────────────────────── */
+const INK = '#57422e';
 const S = 2.6; // outline width
 
 const eye = (cx: number, cy: number, r = 2.6) => (
@@ -723,9 +723,22 @@ const tag_cosy = (
 
 const icon_coin = (
   <g>
-    <circle cx={32} cy={32} r={20} fill="#f4c14d" {...out()} />
-    <circle cx={32} cy={32} r={13} fill="none" stroke="#c9992e" strokeWidth={2.6} />
-    <path d="M32 24c-4 0-6 2-6 4s2 3 6 4 6 2 6 4-2 4-6 4m0-22v24" stroke="#8a6a2c" strokeWidth={3} fill="none" strokeLinecap="round" />
+    <circle cx={32} cy={32} r={20} fill="#e2b13c" {...out()} />
+    <circle cx={32} cy={32} r={13} fill="none" stroke="#b98a1f" strokeWidth={2.6} />
+    <path d="M32 24c-4 0-6 2-6 4s2 3 6 4 6 2 6 4-2 4-6 4m0-22v24" stroke="#8a5a1a" strokeWidth={3} fill="none" strokeLinecap="round" />
+  </g>
+);
+
+const watering_can = (
+  <g>
+    <path d="M18 26h22v22a4 4 0 0 1-4 4H22a4 4 0 0 1-4-4Z" fill="#8fae62" {...out()} />
+    <path d="M18 32 6 24l3-6 11 8" fill="#7d9c52" {...out()} />
+    <circle cx={8} cy={21} r={4.6} fill="#dfe8c4" {...out()} />
+    <path d="M40 32c6-2 10-6 10-12" fill="none" stroke="#7d9c52" strokeWidth={6} strokeLinecap="round" />
+    <path d="M40 32c6-2 10-6 10-12" fill="none" {...out()} />
+    <path d="M22 26c0-4 4-7 10-7s10 3 10 7" fill="none" {...out()} />
+    <path d="M22 38c4 2 12 2 16 0" stroke="#5f7a3c" strokeWidth={2.4} fill="none" strokeLinecap="round" />
+    <path d="M4 30c0 2 1 4 3 5M9 32c0 2 1 3 2 4" stroke="#7db8d9" strokeWidth={2.6} fill="none" strokeLinecap="round" />
   </g>
 );
 
@@ -1070,6 +1083,7 @@ export const SPRITES: Record<string, JSX.Element> = {
   icon_moon,
   icon_dev,
   icon_seedpack,
+  watering_can,
 };
 
 /** HTML context: a standalone inline SVG. */

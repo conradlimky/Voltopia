@@ -20,7 +20,7 @@ export function InventoryPanel() {
         {(['seeds', 'plants', 'objects', 'cosmetics'] as Tab[]).map((t) => (
           <button
             key={t}
-            className={`rounded-full px-3 py-1.5 text-xs font-bold capitalize ${tab === t ? 'bg-leaf text-white' : 'bg-white ring-1 ring-stone-200 hover:bg-stone-100'}`}
+            className={`ds-pill px-3 py-1.5 text-xs capitalize ${tab === t ? 'bg-sage text-white' : 'bg-paper hover:bg-cream'}`}
             onClick={() => setTab(t)}
           >
             {t}

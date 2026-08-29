@@ -1,7 +1,9 @@
 /**
- * QuestPanel — the government poster, made playable (scheme §10), plus the
- * measurement instrument: personal baselines and the evidence-tier ladder
- * (ECONOMY.md §5). Evidence scales rewards, never gates them.
+ * QuestPanel ("Missions") — the government poster made playable (scheme §10),
+ * styled per the design's missions board: bordered mission cards with an
+ * icon square, tier chips, a parcel on the right, and the "stronger
+ * evidence, better parcel" explainer. Evidence scales rewards, never gates
+ * them (ECONOMY.md §5).
  */
 import { useState } from 'react';
 import {
@@ -10,9 +12,10 @@ import {
   EVIDENCE_MULTIPLIER,
   NATIONAL_REFERENCE,
   PACKAGE_CAPS,
+  TRADER_BY_EVIDENCE,
   type EvidenceTier,
 } from '../config/balance';
-import { BENCHMARK_QUESTS, DAILY_QUESTS } from '../config/content';
+import { BENCHMARK_QUESTS, DAILY_QUESTS, TRADERS } from '../config/content';
 import { dayOf, periodOf } from '../engine/clock';
 import { isDoneThisPeriod } from '../engine/quests';
 import { CameraCapture } from '../capture/CameraCapture';
@@ -33,63 +36,89 @@ export function QuestPanel() {
   const [capture, setCapture] = useState<CaptureTask | null>(null);
 
   const today = dayOf(now);
+  const doneCount = DAILY_QUESTS.filter((q) => !q.auto && game.quests.dailies[q.id]?.day === today).length;
 
   return (
     <>
-      <div className="bg-leaf/10 ring-leaf/30 rounded-2xl p-3 text-[11px] leading-4 font-semibold ring-1">
-        These are Singapore's own guidelines, made playable. Stronger evidence pays more — it never
-        gates the reward: declared ×1.0 · photo ×1.25 · paired ×1.6.
+      <div className="flex items-center justify-between px-1">
+        <span className="ds-pill bg-leaf/15 px-3 py-1 text-xs font-bold text-leaf-deep">
+          {doneCount} of {DAILY_QUESTS.filter((q) => !q.auto).length} today
+        </span>
+        <span className="text-[11px] font-semibold opacity-60">
+          Parcels today: {game.quests.packagesDay === today ? game.quests.packagesFromDailies : 0}/
+          {PACKAGE_CAPS.maxPerDayFromDailyQuests}
+        </span>
       </div>
 
-      <SectionTitle>Daily — {today}</SectionTitle>
-      <div className="flex flex-col gap-2">
+      <div className="mt-3 flex flex-col gap-2">
         {DAILY_QUESTS.map((q) => {
           const done = game.quests.dailies[q.id]?.day === today;
           const completion = game.quests.dailies[q.id];
           const base = DAILY_QUEST_COINS[q.id];
           return (
-            <Card key={q.id}>
-              <div className="flex items-center gap-2.5">
-                <Sprite id={q.icon} size={34} />
-                <div className="flex-1">
+            <Card key={q.id} className={done ? 'opacity-85' : ''}>
+              <div className="flex items-start gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-cream">
+                  <Sprite id={q.icon} size={30} />
+                </span>
+                <div className="min-w-0 flex-1">
                   <div className="text-sm font-bold">{q.name}</div>
-                  <div className="text-[10px] opacity-55">{q.guideline}</div>
+                  <div className="text-[10px] opacity-50">{q.guideline}</div>
+                  {done ? (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      <Chip tone="tan">
+                        {completion!.tier === 1 ? 'DECLARED' : completion!.tier === 2 ? 'PHOTO' : 'PAIRED PHOTO'} · TIER{' '}
+                        {completion!.tier}
+                      </Chip>
+                      <Chip tone="green">DONE ✓ +{completion!.coins}</Chip>
+                    </div>
+                  ) : q.auto ? (
+                    <p className="mt-1 text-[11px] opacity-60">Completes itself when you show up. That's the point.</p>
+                  ) : (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      <TierBtn onClick={() => completeDaily_(q.id, 1)}>
+                        Declared · <Coin n={base} />
+                      </TierBtn>
+                      {q.tiers.includes(2) && (
+                        <TierBtn tone="blue" onClick={() => setCapture({ kind: 'daily', questId: q.id, tier: 2 })}>
+                          <Sprite id="icon_camera" size={14} /> Photo · <Coin n={Math.round(base * EVIDENCE_MULTIPLIER[2])} />
+                        </TierBtn>
+                      )}
+                      {q.tiers.includes(3) && (
+                        <TierBtn tone="gold" onClick={() => setCapture({ kind: 'daily', questId: q.id, tier: 3 })}>
+                          <Sprite id="icon_camera" size={14} /> Paired · <Coin n={Math.round(base * EVIDENCE_MULTIPLIER[3])} />
+                        </TierBtn>
+                      )}
+                    </div>
+                  )}
                 </div>
-                {done && <Sprite id="icon_check" size={26} />}
+                {!q.auto && (
+                  <div className="flex shrink-0 flex-col items-center">
+                    <Sprite
+                      id={TRADERS[TRADER_BY_EVIDENCE[(completion?.tier ?? Math.max(...q.tiers)) as EvidenceTier]].packageArt}
+                      size={38}
+                      className={done ? undefined : 'opacity-70'}
+                    />
+                    {done && <span className="text-[9px] font-bold text-leaf-deep">sent!</span>}
+                  </div>
+                )}
+                {done && q.auto && <Sprite id="icon_check" size={24} />}
               </div>
-              {done ? (
-                <p className="text-leaf-deep mt-1.5 text-xs font-semibold">
-                  Done today — +{completion!.coins} coins
-                  {completion!.tier > 1 ? ` (evidence ×${EVIDENCE_MULTIPLIER[completion!.tier]})` : ''}
-                </p>
-              ) : q.auto ? (
-                <p className="mt-1.5 text-xs opacity-60">Completes itself when you show up. That's the point.</p>
-              ) : (
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  <TierBtn onClick={() => completeDaily_(q.id, 1)}>
-                    Declared · <Coin n={base} />
-                  </TierBtn>
-                  {q.tiers.includes(2) && (
-                    <TierBtn onClick={() => setCapture({ kind: 'daily', questId: q.id, tier: 2 })}>
-                      <Sprite id="icon_camera" size={15} /> Photo · <Coin n={Math.round(base * EVIDENCE_MULTIPLIER[2])} />
-                    </TierBtn>
-                  )}
-                  {q.tiers.includes(3) && (
-                    <TierBtn primary onClick={() => setCapture({ kind: 'daily', questId: q.id, tier: 3 })}>
-                      <Sprite id="icon_camera" size={15} />
-                      <Sprite id="icon_camera" size={15} /> Paired · <Coin n={Math.round(base * EVIDENCE_MULTIPLIER[3])} light />
-                    </TierBtn>
-                  )}
-                </div>
-              )}
             </Card>
           );
         })}
       </div>
-      <p className="mt-2 text-[11px] font-semibold opacity-60">
-        Trader packages from dailies today: {game.quests.packagesDay === today ? game.quests.packagesFromDailies : 0}/
-        {PACKAGE_CAPS.maxPerDayFromDailyQuests}
-      </p>
+
+      {/* stronger evidence, better parcel */}
+      <Card className="mt-3">
+        <div className="text-sm font-bold">Stronger evidence, better parcel</div>
+        <div className="mt-2 grid grid-cols-4 gap-1.5 text-center">
+          <EvidenceCell label="1 · Declared" sub="parcel" tone="tan" art="pkg_parcel" />
+          <EvidenceCell label="2 · Photo" sub="parcel" tone="blue" art="pkg_parcel" />
+          <EvidenceCell label="3 · Paired" sub="crate" tone="gold" art="pkg_crate" />
+          <EvidenceCell label="4 · Peer" sub="soon" tone="dashed" art="pkg_box" />
+        </div>
+      </Card>
 
       <SectionTitle>Benchmarks — once per billing period</SectionTitle>
       <BaselineCard />
@@ -100,23 +129,25 @@ export function QuestPanel() {
           const done = isDoneThisPeriod(game, q.id, now);
           return (
             <Card key={q.id}>
-              <div className="flex items-center gap-2.5">
-                <Sprite id={q.icon} size={34} />
+              <div className="flex items-center gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-cream">
+                  <Sprite id={q.icon} size={30} />
+                </span>
                 <div className="flex-1">
                   <div className="text-sm font-bold">{q.name}</div>
-                  <div className="text-[10px] opacity-55">{q.benchmark}</div>
+                  <div className="text-[10px] opacity-50">{q.benchmark}</div>
                 </div>
-                {done && <Sprite id="icon_check" size={26} />}
+                {done ? <Sprite id="icon_check" size={26} /> : <Sprite id="pkg_box" size={36} className="opacity-80" />}
               </div>
               {done ? (
-                <p className="text-leaf-deep mt-1.5 text-xs font-semibold">Done this period.</p>
+                <p className="mt-1.5 text-xs font-semibold text-leaf-deep">Done this period.</p>
               ) : (
                 <div className="mt-2">
                   <TierBtn
-                    primary
+                    tone="gold"
                     onClick={() => setCapture({ kind: 'label', questId: q.id as 'appliance_4_ticks' | 'fitting_2_ticks' })}
                   >
-                    <Sprite id="icon_camera" size={15} /> Photograph the label · <Coin n={BENCHMARK_QUEST_COINS[q.id]} light /> + package
+                    <Sprite id="icon_camera" size={14} /> Photograph the label · <Coin n={BENCHMARK_QUEST_COINS[q.id]} />
                   </TierBtn>
                 </div>
               )}
@@ -141,22 +172,47 @@ export function QuestPanel() {
   );
 }
 
+const CHIP_TONES: Record<string, string> = {
+  tan: 'bg-sun/25 text-ink',
+  green: 'bg-leaf/20 text-leaf-deep',
+  blue: 'bg-pond-pale text-ink',
+  gold: 'bg-sun/45 text-ink',
+};
+
+function Chip({ children, tone = 'tan' }: { children: React.ReactNode; tone?: string }) {
+  return (
+    <span className={`rounded-md px-1.5 py-0.5 text-[9px] font-bold tracking-wide ${CHIP_TONES[tone]}`}>{children}</span>
+  );
+}
+
+function EvidenceCell({ label, sub, tone, art }: { label: string; sub: string; tone: string; art: string }) {
+  const bg = { tan: 'bg-cream border-ink/20', blue: 'bg-pond-pale border-ink/20', gold: 'bg-sun/35 border-ink/25', dashed: 'border-dashed border-ink/25' }[tone];
+  return (
+    <div className={`rounded-xl border-2 p-1.5 ${bg}`}>
+      <div className="text-[9px] leading-3 font-bold">{label}</div>
+      <Sprite id={art} size={22} className={tone === 'dashed' ? 'opacity-40' : undefined} />
+      <div className="text-[8px] opacity-60">{sub}</div>
+    </div>
+  );
+}
+
 function TierBtn({
   children,
   onClick,
-  primary,
+  tone,
 }: {
   children: React.ReactNode;
   onClick: () => void;
-  primary?: boolean;
+  tone?: 'blue' | 'gold';
 }) {
+  const cls =
+    tone === 'gold'
+      ? 'bg-sun/50 hover:bg-sun/70'
+      : tone === 'blue'
+        ? 'bg-pond-pale hover:brightness-95'
+        : 'bg-cream hover:bg-wall';
   return (
-    <button
-      className={`flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-bold shadow-sm ${
-        primary ? 'bg-leaf text-white hover:brightness-105' : 'bg-stone-100 ring-1 ring-stone-200 hover:bg-stone-200'
-      }`}
-      onClick={onClick}
-    >
+    <button className={`ds-pill flex items-center gap-1 px-2.5 py-1.5 text-xs ${cls}`} onClick={onClick}>
       {children}
     </button>
   );
@@ -171,7 +227,7 @@ function BaselineCard() {
   const elecSubs = game.quests.benchmarks.electricity_under_average?.submissions ?? [];
 
   return (
-    <Card className="bg-sky-50/70">
+    <Card className="bg-pond-pale/40">
       <div className="flex items-center gap-1.5 text-sm font-bold">
         <Sprite id="icon_label" size={20} /> Your baseline
       </div>
@@ -227,15 +283,15 @@ function Trend({ label, baseline, target, subs }: { label: string; baseline: num
           const under = v <= target;
           return (
             <g key={i}>
-              <rect x={8 + i * (bw + 8)} y={h - bh} width={bw} height={bh} rx={4} fill={under ? '#6fa35c' : '#f4a261'} />
-              <text x={8 + i * (bw + 8) + bw / 2} y={h - bh - 3} fontSize={9} textAnchor="middle" fill="#463527" opacity={0.7}>
+              <rect x={8 + i * (bw + 8)} y={h - bh} width={bw} height={bh} rx={4} fill={under ? '#7d9c52' : '#e88a5d'} />
+              <text x={8 + i * (bw + 8) + bw / 2} y={h - bh - 3} fontSize={9} textAnchor="middle" fill="#57422e" opacity={0.7}>
                 {Math.round(v)}
               </text>
             </g>
           );
         })}
-        <line x1={0} x2={w} y1={h - (baseline / max) * (h - 12)} y2={h - (baseline / max) * (h - 12)} stroke="#463527" strokeWidth={1.5} strokeDasharray="4 3" opacity={0.5} />
-        <line x1={0} x2={w} y1={h - (target / max) * (h - 12)} y2={h - (target / max) * (h - 12)} stroke="#2a9d8f" strokeWidth={1.5} strokeDasharray="2 3" opacity={0.7} />
+        <line x1={0} x2={w} y1={h - (baseline / max) * (h - 12)} y2={h - (baseline / max) * (h - 12)} stroke="#57422e" strokeWidth={1.5} strokeDasharray="4 3" opacity={0.5} />
+        <line x1={0} x2={w} y1={h - (target / max) * (h - 12)} y2={h - (target / max) * (h - 12)} stroke="#4f7a42" strokeWidth={1.5} strokeDasharray="2 3" opacity={0.7} />
       </svg>
     </div>
   );
@@ -254,16 +310,18 @@ function WaterBillCard() {
 
   return (
     <Card>
-      <div className="flex items-center gap-2.5">
-        <Sprite id={q.icon} size={34} />
+      <div className="flex items-center gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-cream">
+          <Sprite id={q.icon} size={30} />
+        </span>
         <div className="flex-1">
           <div className="text-sm font-bold">{q.name}</div>
-          <div className="text-[10px] opacity-55">{q.benchmark}</div>
+          <div className="text-[10px] opacity-50">{q.benchmark}</div>
         </div>
-        {done && <Sprite id="icon_check" size={26} />}
+        {done ? <Sprite id="icon_check" size={26} /> : <Sprite id="pkg_chest" size={38} className="opacity-85" />}
       </div>
       {done ? (
-        <p className="text-leaf-deep mt-1.5 text-xs font-semibold">Submitted this period ({periodOf(now)}).</p>
+        <p className="mt-1.5 text-xs font-semibold text-leaf-deep">Submitted this period ({periodOf(now)}).</p>
       ) : (
         <>
           <div className="mt-2 grid grid-cols-3 gap-1.5">
@@ -273,7 +331,7 @@ function WaterBillCard() {
           </div>
           <div className="mt-2">
             <TierBtn
-              primary
+              tone="gold"
               onClick={() => {
                 const r = submitWater_({ cubicMetres: +m3, householdSize: +household, days: +days });
                 if (r.ok) {
@@ -286,7 +344,7 @@ function WaterBillCard() {
                 }
               }}
             >
-              Submit bill figures · <Coin n={BENCHMARK_QUEST_COINS.water_under_130L} light /> if under target
+              Submit bill figures · <Coin n={BENCHMARK_QUEST_COINS.water_under_130L} /> if under target
             </TierBtn>
           </div>
           <p className="mt-1 text-[10px] opacity-50">
@@ -311,18 +369,20 @@ function ElectricityBillCard() {
 
   return (
     <Card>
-      <div className="flex items-center gap-2.5">
-        <Sprite id={q.icon} size={34} />
+      <div className="flex items-center gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 border-ink bg-cream">
+          <Sprite id={q.icon} size={30} />
+        </span>
         <div className="flex-1">
           <div className="text-sm font-bold">{q.name}</div>
-          <div className="text-[10px] opacity-55">
+          <div className="text-[10px] opacity-50">
             {q.benchmark} — {flat}: {avg} kWh
           </div>
         </div>
-        {done && <Sprite id="icon_check" size={26} />}
+        {done ? <Sprite id="icon_check" size={26} /> : <Sprite id="pkg_chest" size={38} className="opacity-85" />}
       </div>
       {done ? (
-        <p className="text-leaf-deep mt-1.5 text-xs font-semibold">Submitted this period ({periodOf(now)}).</p>
+        <p className="mt-1.5 text-xs font-semibold text-leaf-deep">Submitted this period ({periodOf(now)}).</p>
       ) : (
         <>
           <div className="mt-2 flex gap-1.5">
@@ -330,7 +390,7 @@ function ElectricityBillCard() {
             <label className="flex-1 text-[10px] font-bold uppercase opacity-60">
               flat type
               <select
-                className="text-ink mt-0.5 w-full rounded-lg bg-stone-100 px-2 py-1.5 text-sm font-semibold normal-case ring-1 ring-stone-200"
+                className="mt-0.5 w-full rounded-lg border-2 border-ink/20 bg-paper px-2 py-1.5 text-sm font-semibold text-ink normal-case"
                 value={flat}
                 onChange={(e) => setFlat(e.target.value)}
               >
@@ -342,7 +402,7 @@ function ElectricityBillCard() {
           </div>
           <div className="mt-2">
             <TierBtn
-              primary
+              tone="gold"
               onClick={() => {
                 const r = submitElectricity_({ kwh: +kwh, flatType: flat });
                 if (r.ok) {
@@ -355,7 +415,7 @@ function ElectricityBillCard() {
                 }
               }}
             >
-              Submit bill figures · <Coin n={BENCHMARK_QUEST_COINS.electricity_under_average} light /> if under average
+              Submit bill figures · <Coin n={BENCHMARK_QUEST_COINS.electricity_under_average} /> if under average
             </TierBtn>
           </div>
         </>
@@ -381,7 +441,7 @@ function LabeledInput({
       <input
         type="number"
         inputMode="decimal"
-        className="text-ink mt-0.5 w-full rounded-lg bg-stone-100 px-2 py-1.5 text-sm font-semibold normal-case ring-1 ring-stone-200"
+        className="mt-0.5 w-full rounded-lg border-2 border-ink/20 bg-paper px-2 py-1.5 text-sm font-semibold text-ink normal-case"
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}

@@ -75,7 +75,7 @@ export type Placement =
   | { kind: 'seed'; speciesId: string }
   | { kind: 'shelf'; itemId: string; speciesId: string; isPlant: boolean };
 
-export type Panel = 'inventory' | 'guide' | 'quests' | 'shop' | 'social' | 'profile' | null;
+export type Panel = 'inventory' | 'parcels' | 'guide' | 'quests' | 'shop' | 'social' | null;
 
 export interface OpeningFlow {
   pkg: PackageInstance;
@@ -92,6 +92,8 @@ interface Store {
   opening: OpeningFlow | null;
   traderBanner: { tier: B.TraderTier; at: number } | null;
   devOpen: boolean;
+  /** Water-all confirmation (opened by long-press / shift-click on a plant). */
+  waterAllOpen: boolean;
 
   tick: () => void;
   toast: (icon: string, text: string) => void;
@@ -117,6 +119,9 @@ interface Store {
   closeOpening: () => void;
   clearTraderBanner: () => void;
   setProfile: (patch: Partial<GameState['profile']>) => void;
+  setWaterAllOpen: (open: boolean) => void;
+  /** Top-bar dev toggle: tick speed ×100 on/off. */
+  toggleFast: () => void;
 
   toggleDev: () => void;
   devSetScale: (scale: number) => void;
@@ -215,6 +220,7 @@ export const useStore = create<Store>((set, get) => {
     opening: null,
     traderBanner: null,
     devOpen: false,
+    waterAllOpen: false,
 
     tick: runCatchUp,
     toast: pushToast,
@@ -347,6 +353,15 @@ export const useStore = create<Store>((set, get) => {
     setProfile: (patch) => {
       const g = get().game;
       commit({ ...g, profile: { ...g.profile, ...patch } });
+    },
+    setWaterAllOpen: (open) => set({ waterAllOpen: open }),
+    toggleFast: () => {
+      const g = get().game;
+      const next = g.clock.scale === 100 ? 1 : 100;
+      B.setTimeScale(next);
+      commit({ ...g, clock: withScale(g.clock, next) });
+      pushToast('icon_fast', next === 100 ? 'Dev mode: time ×100' : 'Back to real time');
+      runCatchUp();
     },
 
     toggleDev: () => set((s) => ({ devOpen: !s.devOpen })),

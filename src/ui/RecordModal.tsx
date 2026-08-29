@@ -26,14 +26,14 @@ export function RecordModal() {
   return (
     <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/40 p-5" onClick={close}>
       <div
-        className="anim-pop w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl"
+        className="ds-card anim-pop w-full max-w-sm p-6 text-center"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="anim-bob inline-block">
-          <Sprite id={creature.id} size={110} />
-        </div>
+        <span className="anim-bob mx-auto flex h-32 w-32 items-center justify-center rounded-full border-[3px] border-ink bg-leaf-mist">
+          <Sprite id={creature.id} size={100} />
+        </span>
         <div className="mt-2 flex items-center justify-center gap-2">
-          <h2 className="text-xl font-bold">{creature.name}</h2>
+          <h2 className="font-display text-xl">{creature.name}</h2>
           <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${RARITY_STYLE[creature.rarity]}`}>
             {creature.rarity}
           </span>
@@ -74,7 +74,7 @@ export function RecordModal() {
         )}
 
         <button
-          className="bg-leaf mt-4 w-full rounded-xl px-4 py-2.5 font-bold text-white shadow hover:brightness-105"
+          className="ds-pill mt-4 w-full bg-leaf px-4 py-2.5 font-bold text-white hover:brightness-105"
           onClick={close}
         >
           Lovely.

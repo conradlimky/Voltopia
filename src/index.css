@@ -1,26 +1,45 @@
 @import 'tailwindcss';
 
 /**
- * THEME TOKENS — the "organic" placeholder palette.
- * When the real "Habitat Garden States" design file lands, apply its values
- * HERE (and only here + art.tsx colors): everything else reads these tokens.
+ * THEME — "Garden growth stages" design system (from the published design
+ * artifact). Ink #57422e, Caprasimo display + Figtree body (the design's own
+ * bundled fonts, served locally), warm creams, sage greens, terracotta CTAs,
+ * gold coins. All tokens live HERE; components never hardcode colors.
  */
+
+@font-face {
+  font-family: 'Caprasimo';
+  src: url('/fonts/caprasimo.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Figtree';
+  src: url('/fonts/figtree.woff2') format('woff2');
+  font-weight: 300 900;
+  font-display: swap;
+}
+
 @theme {
-  --font-round:
-    'Arial Rounded MT Bold', ui-rounded, 'Hiragino Maru Gothic ProN', Quicksand, 'Comic Neue',
-    system-ui, sans-serif;
-  --color-cream: #faf3e3;
+  --font-body: 'Figtree', ui-rounded, system-ui, sans-serif;
+  --font-display: 'Caprasimo', 'Arial Rounded MT Bold', ui-rounded, serif;
+  --color-cream: #f5efd8;
   --color-paper: #fffdf6;
-  --color-ink: #463527;
-  --color-ink-soft: #6d5a48;
-  --color-leaf: #6fa35c;
-  --color-leaf-deep: #4c7a44;
-  --color-leaf-mist: #a8ce8b;
-  --color-pond: #7fbfd6;
-  --color-sun: #f2b95a;
-  --color-terra: #d9764a;
-  --color-lilac: #9c8ade;
-  --color-night: #22324f;
+  --color-wall: #f2e6c4;
+  --color-ink: #57422e;
+  --color-ink-soft: #8a6f52;
+  --color-leaf: #7d9c52;
+  --color-leaf-deep: #4f7a42;
+  --color-leaf-mist: #dfe8c4;
+  --color-sage: #8fae62;
+  --color-pond: #6fa8a0;
+  --color-pond-pale: #c7dae0;
+  --color-sun: #e2b13c;
+  --color-terra: #c67139;
+  --color-wood: #a9713d;
+  --color-wood-pale: #c99a63;
+  --color-blush: #f0b5a0;
+  --color-night: #3f4a2c;
 }
 
 html,
@@ -31,13 +50,13 @@ body,
 }
 
 body {
-  font-family: var(--font-round);
+  font-family: var(--font-body);
   color: var(--color-ink);
   /* Desktop letterbox: deep moss ground with a soft leafy dot pattern. */
-  background-color: #3d5a3a;
+  background-color: #4a5a38;
   background-image:
-    radial-gradient(rgba(250, 243, 227, 0.07) 2.5px, transparent 2.5px),
-    radial-gradient(rgba(250, 243, 227, 0.05) 2px, transparent 2px);
+    radial-gradient(rgba(245, 239, 216, 0.07) 2.5px, transparent 2.5px),
+    radial-gradient(rgba(245, 239, 216, 0.05) 2px, transparent 2px);
   background-size:
     46px 46px,
     23px 23px;
@@ -47,6 +66,11 @@ body {
   -webkit-user-select: none;
   user-select: none;
   overflow: hidden;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: 0.01em;
 }
 
 /* ── the phone ────────────────────────────────────────────────────── */
@@ -72,10 +96,26 @@ body {
     height: min(100dvh - 40px, 900px);
     border-radius: 2.4rem;
     box-shadow:
-      0 24px 70px rgba(20, 32, 18, 0.55),
+      0 24px 70px rgba(30, 36, 20, 0.55),
       0 0 0 10px #2c231b,
-      0 0 0 12px rgba(250, 243, 227, 0.18);
+      0 0 0 12px rgba(245, 239, 216, 0.18);
   }
+}
+
+/* ── design-system atoms ─────────────────────────────────────────── */
+
+/* The chunky ink-bordered card the whole design is built from. */
+.ds-card {
+  background: var(--color-paper);
+  border: 2px solid var(--color-ink);
+  border-radius: 16px;
+  box-shadow: 0 2px 0 rgba(87, 66, 46, 0.25);
+}
+
+.ds-pill {
+  border: 2px solid var(--color-ink);
+  border-radius: 999px;
+  font-weight: 700;
 }
 
 /* ── ambient motions ─────────────────────────────────────────────── */
@@ -176,10 +216,10 @@ body {
 @keyframes glow {
   0%,
   100% {
-    filter: drop-shadow(0 0 6px rgba(242, 185, 90, 0.55));
+    filter: drop-shadow(0 0 6px rgba(226, 177, 60, 0.55));
   }
   50% {
-    filter: drop-shadow(0 0 26px rgba(242, 185, 90, 0.95));
+    filter: drop-shadow(0 0 26px rgba(226, 177, 60, 0.95));
   }
 }
 
@@ -212,6 +252,63 @@ body {
   }
   50% {
     opacity: 0.9;
+  }
+}
+
+/* Watering feedback: can tips over the plant, drops fall, cost floats. */
+@keyframes pour {
+  0% {
+    transform: rotate(0) translateY(-4px);
+    opacity: 0;
+  }
+  25% {
+    transform: rotate(-28deg) translateY(0);
+    opacity: 1;
+  }
+  75% {
+    transform: rotate(-28deg) translateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(0) translateY(-6px);
+    opacity: 0;
+  }
+}
+
+@keyframes droplet {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(34px);
+    opacity: 0;
+  }
+}
+
+@keyframes float-up {
+  0% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-38px);
+    opacity: 0;
+  }
+}
+
+@keyframes rays-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
   }
 }
 
@@ -256,6 +353,6 @@ body {
   width: 8px;
 }
 .panel-scroll::-webkit-scrollbar-thumb {
-  background: rgba(70, 53, 39, 0.18);
+  background: rgba(87, 66, 46, 0.18);
   border-radius: 8px;
 }

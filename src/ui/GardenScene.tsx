@@ -1,20 +1,24 @@
 /**
- * GardenScene — the hand-drawn PORTRAIT scene (phone format) with invisible
- * anchor slots (scheme §2). Slots light up only in placement mode; occupants,
- * visitors and packages are all tappable. Everything visual derives from
- * (game, now) — no local timers. All art is cartoony vectors from art.tsx.
+ * GardenScene — composed per the design artifact's garden boards: roof strip,
+ * cream house wall with the big paned window, wooden veranda with steps down
+ * to a flat sunlit yard, pond at the bottom right, fig canopy peeking over
+ * the roof. Invisible anchor slots throughout (scheme §2).
+ *
+ * Interactions (per design direction):
+ *  - TAP a plant → waters it (watering-can pour animation + floating cost).
+ *    If watering would do nothing, tap opens the info popover instead.
+ *  - LONG-PRESS a plant (or shift-click on desktop) → Water-all confirmation.
+ *  - Parcels no longer pile at a gate — they live in the Parcels tab.
  */
 import { useMemo, useRef, useState } from 'react';
 import { OVERGROWN_PRICES, EXPANSION_SLOT_COST, EXPANSION_LIMIT, GROWTH } from '../config/balance';
 import {
   CREATURE_BY_ID,
-  GATE,
   OBJECT_BY_ID,
   PLANT_BY_ID,
   SLOT_DEFS,
   STAGE_ART,
   TAG_ICON,
-  TRADERS,
   VISITOR_ANCHORS,
   type SlotDef,
 } from '../config/content';
@@ -34,10 +38,18 @@ import type { GameState, PlantInstance } from '../engine/types';
 import { useStore } from '../state/store';
 import { SceneSprite, Sprite } from './art';
 
+const LONG_PRESS_MS = 500;
+
 interface Popover {
   slotId: string;
   x: number; // container-relative px
   y: number;
+}
+
+interface Pour {
+  slotId: string;
+  cost: number;
+  key: number;
 }
 
 export function GardenScene() {
@@ -47,9 +59,13 @@ export function GardenScene() {
   const confirmPlacement = useStore((s) => s.confirmPlacement);
   const cancelPlacement = useStore((s) => s.cancelPlacement);
   const record_ = useStore((s) => s.record_);
-  const openPackage_ = useStore((s) => s.openPackage_);
+  const water = useStore((s) => s.water);
+  const setWaterAllOpen = useStore((s) => s.setWaterAllOpen);
   const [popover, setPopover] = useState<Popover | null>(null);
+  const [pour, setPour] = useState<Pour | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const pressRef = useRef<{ timer: number; fired: boolean } | null>(null);
+  const pourSeq = useRef(0);
 
   const night = isNight(now);
   const slotById = useMemo(() => Object.fromEntries(game.slots.map((s) => [s.id, s])), [game.slots]);
@@ -68,19 +84,62 @@ export function GardenScene() {
     );
   };
 
-  const clickSlot = (def: SlotDef, e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (placement) {
-      if (eligible(def)) confirmPlacement(def.id);
-      else cancelPlacement();
-      return;
-    }
+  const openPopover = (def: SlotDef, e: React.MouseEvent) => {
     const rect = wrapRef.current?.getBoundingClientRect();
     setPopover({
       slotId: def.id,
       x: e.clientX - (rect?.left ?? 0),
       y: e.clientY - (rect?.top ?? 0),
     });
+  };
+
+  /** Tap = water when useful, otherwise inspect. Shift-click = water all. */
+  const clickSlot = (def: SlotDef, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (pressRef.current?.fired) return; // long-press already handled it
+    if (placement) {
+      if (eligible(def)) confirmPlacement(def.id);
+      else cancelPlacement();
+      return;
+    }
+    const occ = occupantOf(game, def.id);
+    if (occ?.kind === 'plant') {
+      if (e.shiftKey) {
+        setWaterAllOpen(true);
+        return;
+      }
+      const plant = occ.item;
+      const cost = waterCost(plant);
+      if (wateringUseful(plant, now) && game.coins >= cost) {
+        water(plant.id);
+        setPour({ slotId: def.id, cost, key: ++pourSeq.current });
+        window.setTimeout(() => setPour((p) => (p?.slotId === def.id ? null : p)), 1100);
+        return;
+      }
+    }
+    openPopover(def, e);
+  };
+
+  const pressStart = (def: SlotDef) => {
+    const occ = occupantOf(game, def.id);
+    if (occ?.kind !== 'plant' || placement) return;
+    const state = { timer: 0, fired: false };
+    state.timer = window.setTimeout(() => {
+      state.fired = true;
+      setWaterAllOpen(true);
+    }, LONG_PRESS_MS);
+    pressRef.current = state;
+  };
+
+  const pressEnd = () => {
+    if (pressRef.current) {
+      clearTimeout(pressRef.current.timer);
+      // leave `fired` readable for the click that follows, then clear
+      const cur = pressRef.current;
+      window.setTimeout(() => {
+        if (pressRef.current === cur) pressRef.current = null;
+      }, 50);
+    }
   };
 
   return (
@@ -102,16 +161,26 @@ export function GardenScene() {
           if (inst.status === 'expansion') return <Expansion key={def.id} def={def} onClick={(e) => clickSlot(def, e)} />;
           const occ = occupantOf(game, def.id);
           return (
-            <g key={def.id} onClick={(e) => clickSlot(def, e)} className="cursor-pointer">
-              <ellipse cx={def.x} cy={def.y + 10} rx={38} ry={11} fill="rgba(60,50,30,0.10)" />
+            <g
+              key={def.id}
+              onClick={(e) => clickSlot(def, e)}
+              onPointerDown={() => pressStart(def)}
+              onPointerUp={pressEnd}
+              onPointerLeave={pressEnd}
+              className="cursor-pointer"
+            >
+              {/* generous invisible hit area — SVG only hit-tests painted pixels */}
+              <circle cx={def.x} cy={def.y - 34} r={64} fill="transparent" />
+              <ellipse cx={def.x} cy={def.y + 10} rx={38} ry={11} fill="rgba(87,66,46,0.10)" />
               {placement && eligible(def) && (
-                <circle cx={def.x} cy={def.y - 14} r={34} fill="rgba(111,163,92,0.45)" stroke="#4c7a44" strokeWidth={4} strokeDasharray="8 7" style={{ animation: 'pulse-slot 1.2s ease-in-out infinite' }} />
+                <circle cx={def.x} cy={def.y - 14} r={34} fill="rgba(143,174,98,0.45)" stroke="#4f7a42" strokeWidth={4} strokeDasharray="8 7" style={{ animation: 'pulse-slot 1.2s ease-in-out infinite' }} />
               )}
               {placement && !eligible(def) && !occ && (
-                <circle cx={def.x} cy={def.y - 10} r={22} fill="rgba(80,80,80,0.10)" />
+                <circle cx={def.x} cy={def.y - 10} r={22} fill="rgba(87,66,46,0.10)" />
               )}
               {occ?.kind === 'plant' && <PlantSprite plant={occ.item} def={def} now={now} />}
               {occ?.kind === 'object' && <SceneSprite id={occ.item.speciesId} x={def.x} y={def.y + 14} size={100} />}
+              {pour?.slotId === def.id && <PourFx def={def} cost={pour.cost} key={pour.key} />}
             </g>
           );
         })}
@@ -131,14 +200,15 @@ export function GardenScene() {
                   record_(v.id);
                 }}
               >
-                <ellipse cx={anchor.x} cy={anchor.y + 12} rx={40} ry={12} fill="rgba(60,50,30,0.15)" />
+                <circle cx={anchor.x} cy={anchor.y - 40} r={70} fill="transparent" />
+                <ellipse cx={anchor.x} cy={anchor.y + 12} rx={40} ry={12} fill="rgba(87,66,46,0.14)" />
                 <g className="anim-bob">
                   <SceneSprite id={c.id} x={anchor.x} y={anchor.y + 10} size={110} className={c.rarity === 'legendary' ? 'anim-glow' : undefined} />
                   {!v.recordedThisVisit && (
                     <g className="anim-twinkle">
-                      <circle cx={anchor.x + 48} cy={anchor.y - 96} r={16} fill="#f2b95a" stroke="#463527" strokeWidth={3} />
-                      <path d={`M${anchor.x + 48} ${anchor.y - 104}v9`} stroke="#463527" strokeWidth={4} strokeLinecap="round" />
-                      <circle cx={anchor.x + 48} cy={anchor.y - 89} r={2} fill="#463527" />
+                      <circle cx={anchor.x + 48} cy={anchor.y - 96} r={16} fill="#e2b13c" stroke="#57422e" strokeWidth={3} />
+                      <path d={`M${anchor.x + 48} ${anchor.y - 104}v9`} stroke="#57422e" strokeWidth={4} strokeLinecap="round" />
+                      <circle cx={anchor.x + 48} cy={anchor.y - 89} r={2} fill="#57422e" />
                     </g>
                   )}
                 </g>
@@ -146,33 +216,16 @@ export function GardenScene() {
             );
           })}
 
-        {/* packages waiting at the gate */}
-        {game.packages.map((pkg, i) => (
-          <g
-            key={pkg.id}
-            className="cursor-pointer"
-            onClick={(e) => {
-              e.stopPropagation();
-              openPackage_(pkg.id);
-            }}
-          >
-            <ellipse cx={GATE.x - 40 - i * 78} cy={GATE.y - 26} rx={34} ry={10} fill="rgba(60,50,30,0.18)" />
-            <g className="anim-glow anim-drop">
-              <SceneSprite id={TRADERS[pkg.tier].packageArt} x={GATE.x - 40 - i * 78} y={GATE.y - 20} size={80} />
-            </g>
-          </g>
-        ))}
-
         {night && <NightOverlay />}
       </svg>
 
       {placement && placementSpecies && (
-        <div className="ring-leaf absolute top-16 left-1/2 z-20 w-[90%] max-w-sm -translate-x-1/2 rounded-2xl bg-white/95 px-4 py-2.5 shadow-lg ring-2">
+        <div className="ds-card absolute top-28 left-1/2 z-20 w-[90%] max-w-sm -translate-x-1/2 px-4 py-2.5">
           <div className="flex items-center gap-2">
             <Sprite id={placementSpecies.id} size={30} />
             <span className="flex-1 text-sm font-bold">Placing {placementSpecies.name} — tap a glowing spot</span>
             <button
-              className="rounded-full bg-stone-200 px-3 py-1 text-xs font-bold hover:bg-stone-300"
+              className="ds-pill bg-cream px-3 py-1 text-xs hover:bg-wall"
               onClick={cancelPlacement}
             >
               Cancel
@@ -193,6 +246,7 @@ export function GardenScene() {
 function PlantSprite({ plant, def, now }: { plant: PlantInstance; def: SlotDef; now: number }) {
   const dormant = isDormant(plant, now);
   const thirsty = isThirsty(plant, now);
+  const needsWater = dormant || thirsty || growthWaterReady(plant, now) || plant.stage === 'seed';
   const artId = plant.stage === 'mature' || plant.stage === 'growing' ? plant.speciesId : STAGE_ART[plant.stage];
   const size = { seed: 52, sprout: 64, growing: 78, mature: 102 }[plant.stage];
   return (
@@ -202,19 +256,46 @@ function PlantSprite({ plant, def, now }: { plant: PlantInstance; def: SlotDef; 
       </g>
       {dormant && (
         <g opacity={0.85}>
-          <text x={def.x + 34} y={def.y - size + 6} fontSize={30} fontWeight={800} fill="#5a6f85" transform={`rotate(12 ${def.x + 34} ${def.y - size + 6})`}>
+          <text x={def.x + 34} y={def.y - size + 6} fontSize={30} fontWeight={800} fill="#7a8aa0" transform={`rotate(12 ${def.x + 34} ${def.y - size + 6})`}>
             z
           </text>
-          <text x={def.x + 52} y={def.y - size - 12} fontSize={22} fontWeight={800} fill="#5a6f85" transform={`rotate(12 ${def.x + 52} ${def.y - size - 12})`}>
+          <text x={def.x + 52} y={def.y - size - 12} fontSize={22} fontWeight={800} fill="#7a8aa0" transform={`rotate(12 ${def.x + 52} ${def.y - size - 12})`}>
             z
           </text>
         </g>
       )}
-      {!dormant && thirsty && (
+      {needsWater && (
         <g className="anim-twinkle">
-          <SceneSprite id="tag_wet" x={def.x + 38} y={def.y - size + 16} size={34} />
+          <circle cx={def.x + 38} cy={def.y - size + 4} r={19} fill="#fffdf6" stroke="#57422e" strokeWidth={2.4} />
+          <SceneSprite id="watering_can" x={def.x + 38} y={def.y - size + 18} size={28} />
         </g>
       )}
+    </g>
+  );
+}
+
+/** The tap-to-water feedback: tilted can, droplets, floating cost. */
+function PourFx({ def, cost }: { def: SlotDef; cost: number }) {
+  return (
+    <g pointerEvents="none">
+      <g style={{ animation: 'pour 1s ease-in-out both', transformOrigin: `${def.x + 20}px ${def.y - 90}px` }}>
+        <SceneSprite id="watering_can" x={def.x + 34} y={def.y - 66} size={64} />
+      </g>
+      {[0, 1, 2].map((i) => (
+        <circle
+          key={i}
+          cx={def.x + 2 + i * 10}
+          cy={def.y - 66}
+          r={4}
+          fill="#7db8d9"
+          style={{ animation: `droplet 0.7s ease-in ${0.15 + i * 0.12}s both` }}
+        />
+      ))}
+      <g style={{ animation: 'float-up 1s ease-out 0.1s both' }}>
+        <text x={def.x - 34} y={def.y - 70} fontSize={26} fontWeight={800} fill="#8a5a1a" stroke="#fffdf6" strokeWidth={5} paintOrder="stroke">
+          −{cost}
+        </text>
+      </g>
     </g>
   );
 }
@@ -222,13 +303,13 @@ function PlantSprite({ plant, def, now }: { plant: PlantInstance; def: SlotDef; 
 function Bramble({ def, onClick }: { def: SlotDef; onClick: (e: React.MouseEvent) => void }) {
   return (
     <g onClick={onClick} className="cursor-pointer">
-      <ellipse cx={def.x} cy={def.y + 8} rx={42} ry={12} fill="rgba(40,45,25,0.18)" />
-      <circle cx={def.x - 18} cy={def.y - 6} r={21} fill="#57683c" stroke="#39452a" strokeWidth={3} />
-      <circle cx={def.x + 12} cy={def.y - 14} r={25} fill="#4c5c34" stroke="#39452a" strokeWidth={3} />
-      <circle cx={def.x + 20} cy={def.y + 2} r={17} fill="#5e7042" stroke="#39452a" strokeWidth={3} />
+      <ellipse cx={def.x} cy={def.y + 8} rx={42} ry={12} fill="rgba(60,55,30,0.16)" />
+      <circle cx={def.x - 18} cy={def.y - 6} r={21} fill="#6d7a4a" stroke="#4a5230" strokeWidth={3} />
+      <circle cx={def.x + 12} cy={def.y - 14} r={25} fill="#5d6a3e" stroke="#4a5230" strokeWidth={3} />
+      <circle cx={def.x + 20} cy={def.y + 2} r={17} fill="#75824f" stroke="#4a5230" strokeWidth={3} />
       <path
         d={`M${def.x - 34} ${def.y + 4} q 14 -32 38 -36 M${def.x + 38} ${def.y} q -8 -30 -32 -34`}
-        stroke="#39452a"
+        stroke="#4a5230"
         strokeWidth={4}
         fill="none"
         strokeLinecap="round"
@@ -238,9 +319,9 @@ function Bramble({ def, onClick }: { def: SlotDef; onClick: (e: React.MouseEvent
         [4, -34],
         [30, -12],
       ].map(([dx, dy], i) => (
-        <path key={i} d={`M${def.x + dx} ${def.y + dy}l6-8M${def.x + dx} ${def.y + dy}l-2-10`} stroke="#2e3a22" strokeWidth={3} strokeLinecap="round" />
+        <path key={i} d={`M${def.x + dx} ${def.y + dy}l6-8M${def.x + dx} ${def.y + dy}l-2-10`} stroke="#3c452a" strokeWidth={3} strokeLinecap="round" />
       ))}
-      <path d={`M${def.x - 4} ${def.y - 40}c-4-8-2-14 4-16 5 4 5 11-4 16Z`} fill="#b06a5c" stroke="#39452a" strokeWidth={2.4} />
+      <path d={`M${def.x - 4} ${def.y - 40}c-4-8-2-14 4-16 5 4 5 11-4 16Z`} fill="#c08a7a" stroke="#4a5230" strokeWidth={2.4} />
     </g>
   );
 }
@@ -248,131 +329,145 @@ function Bramble({ def, onClick }: { def: SlotDef; onClick: (e: React.MouseEvent
 function Expansion({ def, onClick }: { def: SlotDef; onClick: (e: React.MouseEvent) => void }) {
   return (
     <g onClick={onClick} className="cursor-pointer" opacity={0.7}>
-      <circle cx={def.x} cy={def.y} r={30} fill="rgba(255,255,255,0.28)" stroke="#7c6e56" strokeWidth={3} strokeDasharray="7 8" />
-      <path d={`M${def.x - 10} ${def.y}h20M${def.x} ${def.y - 10}v20`} stroke="#6f6350" strokeWidth={5} strokeLinecap="round" />
+      <circle cx={def.x} cy={def.y} r={30} fill="rgba(255,253,246,0.30)" stroke="#8a6f52" strokeWidth={3} strokeDasharray="7 8" />
+      <path d={`M${def.x - 10} ${def.y}h20M${def.x} ${def.y - 10}v20`} stroke="#8a6f52" strokeWidth={5} strokeLinecap="round" />
     </g>
   );
 }
 
-/* ── the portrait scene ───────────────────────────────────────────── */
+/* ── the scene, per the design boards ─────────────────────────────── */
 
 function Backdrop({ night }: { night: boolean }) {
+  const wall = night ? '#cdb994' : '#f2e6c4';
+  const wood = night ? '#8a5f3a' : '#c99a63';
+  const woodLine = night ? '#6d4a2c' : '#a9713d';
+  const yard = night ? '#8aa06c' : '#b7d494';
   return (
     <g>
-      <defs>
-        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={night ? '#1c2b4d' : '#bfe5f2'} />
-          <stop offset="100%" stopColor={night ? '#2e4166' : '#eaf6da'} />
-        </linearGradient>
-        <linearGradient id="lawn" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#a9d38d" />
-          <stop offset="100%" stopColor="#7cb56c" />
-        </linearGradient>
-        <radialGradient id="pond" cx="0.4" cy="0.35" r="1">
-          <stop offset="0%" stopColor="#bfe7f5" />
-          <stop offset="100%" stopColor="#6fb0cc" />
-        </radialGradient>
-      </defs>
+      {/* roof strip */}
+      <rect width={1000} height={48} fill={woodLine} />
+      <rect y={44} width={1000} height={8} fill="#57422e" opacity={0.5} />
 
-      <rect width={1000} height={380} fill="url(#sky)" />
-      {/* distant hedge */}
-      <rect y={300} width={1000} height={80} rx={34} fill={night ? '#2c4030' : '#79a86a'} />
-      {/* lawn */}
-      <rect y={350} width={1000} height={1250} fill="url(#lawn)" />
-      {/* soft lawn freckles */}
+      {/* fig canopy peeking over the roof, top-left */}
+      <g stroke="#4a5230" strokeWidth={4} fill={night ? '#3f5a40' : '#5e9457'}>
+        <circle cx={90} cy={70} r={62} />
+        <circle cx={210} cy={52} r={54} />
+        <circle cx={310} cy={72} r={44} />
+      </g>
+      <g fill={night ? '#4c6e50' : '#74ac62'}>
+        <circle cx={150} cy={50} r={40} />
+        <circle cx={262} cy={44} r={32} />
+      </g>
       {[
-        [140, 620],
-        [520, 700],
-        [820, 800],
-        [240, 880],
-        [700, 960],
-        [460, 1060],
-        [880, 1180],
+        [120, 96],
+        [235, 80],
       ].map(([x, y], i) => (
-        <ellipse key={i} cx={x} cy={y} rx={26} ry={8} fill="rgba(255,255,255,0.10)" />
+        <circle key={i} cx={x} cy={y} r={9} fill="#e2a23c" stroke="#57422e" strokeWidth={2.4} />
       ))}
 
-      {/* fence along the back, left side */}
-      <g fill={night ? '#7a6248' : '#d9b382'} stroke={night ? '#5d4a36' : '#b98f5f'} strokeWidth={3}>
-        {Array.from({ length: 7 }, (_, i) => (
-          <rect key={i} x={40 + i * 68} y={318} width={20} height={118} rx={7} />
-        ))}
-        <rect x={30} y={338} width={490} height={13} rx={6} />
-        <rect x={30} y={392} width={490} height={13} rx={6} />
+      {/* house wall */}
+      <rect y={48} width={1000} height={262} fill={wall} />
+
+      {/* big paned window */}
+      <rect x={598} y={84} width={310} height={150} rx={10} fill="#57422e" />
+      <rect x={608} y={94} width={290} height={130} rx={6} fill={night ? '#ffe9a8' : '#c7dae0'} />
+      <path d="M705 94v130M801 94v130M608 159h290" stroke="#57422e" strokeWidth={7} />
+      <rect x={586} y={234} width={334} height={18} rx={8} fill={woodLine} stroke="#57422e" strokeWidth={3} />
+
+      {/* trellis on the wall (vert_1) */}
+      <g stroke={woodLine} strokeWidth={5} opacity={0.9}>
+        <path d="M112 150v140M192 150v140M104 190h96M104 250h96" />
+        <path d="M112 150 192 230M192 150l-80 80" strokeWidth={3.4} />
       </g>
 
-      {/* big tree, top-left */}
-      <path d="M128 470 C 118 380 114 320 126 250 L 170 250 C 182 320 178 380 168 470 Z" fill="#8a6a4c" stroke="#5f4430" strokeWidth={4} />
-      <path d="M130 300 C 90 288 62 296 46 318" stroke="#8a6a4c" strokeWidth={18} fill="none" strokeLinecap="round" />
-      <g fill={night ? '#2f4a38' : '#5e9457'} stroke={night ? '#22382a' : '#436e3e'} strokeWidth={4}>
-        <circle cx={92} cy={168} r={88} />
-        <circle cx={210} cy={130} r={96} />
-        <circle cx={300} cy={196} r={72} />
-        <circle cx={160} cy={228} r={76} />
-      </g>
-      <g fill={night ? '#3a5a44' : '#74ac62'}>
-        <circle cx={160} cy={140} r={60} />
-        <circle cx={250} cy={168} r={54} />
-      </g>
-
-      {/* house, top-right */}
-      <rect x={560} y={190} width={440} height={330} fill={night ? '#c9b591' : '#f4e4c0'} stroke={night ? '#8f7d5c' : '#d8c398'} strokeWidth={4} />
-      <path d="M540 196h470v-40c-160-28-330-28-470 0Z" fill={night ? '#8c5a4a' : '#c8735c'} stroke="#8f4a3a" strokeWidth={4} />
-      {/* window with ledge (elev_2) */}
-      <rect x={775} y={252} width={130} height={96} rx={10} fill={night ? '#ffe9a8' : '#bfe0ea'} stroke="#8a6a4c" strokeWidth={7} />
-      <line x1={840} y1={255} x2={840} y2={345} stroke="#8a6a4c" strokeWidth={5} />
-      <rect x={762} y={348} width={156} height={16} rx={7} fill="#8a6a4c" />
       {/* wall hook (vert_2) */}
-      <path d="M645 306c-8 4-10 14-4 20" stroke="#6d5a48" strokeWidth={6} fill="none" strokeLinecap="round" />
-      {/* porch */}
-      <rect x={575} y={430} width={425} height={100} rx={14} fill={night ? '#9a7c5c' : '#c99d6f'} stroke={night ? '#7c6248' : '#a97d4f'} strokeWidth={4} />
-      <g stroke={night ? '#82684c' : '#b3854f'} strokeWidth={4}>
-        {Array.from({ length: 6 }, (_, i) => (
-          <line key={i} x1={595 + i * 74} y1={436} x2={595 + i * 74} y2={524} />
+      <path d="M512 178c-9 4-11 15-4 22" stroke="#57422e" strokeWidth={6} fill="none" strokeLinecap="round" />
+
+      {/* veranda */}
+      <rect y={300} width={1000} height={96} fill={wood} />
+      <rect y={300} width={1000} height={12} fill="#e9cf9a" opacity={0.7} />
+      <g stroke={woodLine} strokeWidth={4}>
+        {Array.from({ length: 12 }, (_, i) => (
+          <line key={i} x1={45 + i * 86} y1={304} x2={45 + i * 86} y2={394} />
         ))}
       </g>
+      <rect y={392} width={1000} height={8} fill="#57422e" opacity={0.45} />
 
-      {/* planter boxes */}
-      <g fill={night ? '#7c5c40' : '#a97850'} stroke={night ? '#5f462f' : '#7c5433'} strokeWidth={4}>
-        <rect x={646} y={610} width={110} height={48} rx={8} />
-        <rect x={826} y={630} width={110} height={48} rx={8} />
+      {/* steps down to the yard */}
+      <g stroke="#57422e" strokeWidth={3}>
+        <rect x={372} y={396} width={186} height={30} rx={6} fill={wood} />
+        <rect x={386} y={424} width={158} height={28} rx={6} fill={night ? '#7c5433' : '#b9884f'} />
       </g>
 
-      {/* path from porch to the gate */}
-      <path
-        d="M700 530 C 640 700 660 900 740 1050 C 810 1180 850 1300 830 1470 L 980 1500 C 1000 1280 950 1100 860 960 C 790 850 770 690 810 540 Z"
-        fill={night ? '#a08f72' : '#d9c69a'}
-        opacity={0.92}
-      />
-      <g fill={night ? '#8d8d85' : '#c9c9bd'} stroke={night ? '#6d6d66' : '#a8a89b'} strokeWidth={3}>
-        <ellipse cx={585} cy={1235} rx={44} ry={16} />
-        <ellipse cx={718} cy={1020} rx={34} ry={13} />
-        <ellipse cx={790} cy={1330} rx={32} ry={12} />
+      {/* yard */}
+      <rect y={396} width={1000} height={1204} fill={yard} />
+      {/* re-draw steps above yard */}
+      <g stroke="#57422e" strokeWidth={3}>
+        <rect x={372} y={398} width={186} height={28} rx={6} fill={wood} />
+        <rect x={386} y={424} width={158} height={26} rx={6} fill={night ? '#7c5433' : '#b9884f'} />
       </g>
 
-      {/* pond, bottom-left */}
-      <ellipse cx={250} cy={1240} rx={250} ry={175} fill="url(#pond)" />
-      <ellipse cx={250} cy={1240} rx={250} ry={175} fill="none" stroke={night ? '#57767e' : '#a8cfb8'} strokeWidth={12} opacity={0.85} />
-      <ellipse cx={195} cy={1185} rx={85} ry={30} fill="rgba(255,255,255,0.35)" />
-      <path d="M330 1300c20 6 44 6 62-2M120 1150c14-8 32-10 48-6" stroke="rgba(255,255,255,0.5)" strokeWidth={5} fill="none" strokeLinecap="round" />
-      <g fill={night ? '#6d6d68' : '#b9b9ad'} stroke={night ? '#54544e' : '#8f8f82'} strokeWidth={3}>
-        <ellipse cx={488} cy={1210} rx={28} ry={12} />
-        <ellipse cx={452} cy={1332} rx={22} ry={10} />
-        <ellipse cx={60} cy={1108} rx={24} ry={10} />
+      {/* mowing freckles */}
+      {[
+        [180, 620],
+        [560, 660],
+        [850, 760],
+        [260, 860],
+        [640, 900],
+        [150, 1290],
+        [480, 1080],
+      ].map(([x, y], i) => (
+        <ellipse key={i} cx={x} cy={y} rx={30} ry={9} fill="rgba(255,255,255,0.12)" />
+      ))}
+
+      {/* planter boxes flanking the steps zone */}
+      <g stroke="#57422e" strokeWidth={3.4}>
+        <rect x={118} y={462} width={144} height={52} rx={9} fill={night ? '#7c5433' : '#a97850'} />
+        <rect x={784} y={478} width={144} height={52} rx={9} fill={night ? '#7c5433' : '#a97850'} />
+        <path d="M126 480h128M792 496h128" stroke={woodLine} strokeWidth={3} />
       </g>
 
-      {/* gate, bottom-right */}
-      <g>
-        <rect x={716} y={1395} width={18} height={120} rx={7} fill="#8a6a4c" stroke="#5f4430" strokeWidth={3} />
-        <rect x={886} y={1395} width={18} height={120} rx={7} fill="#8a6a4c" stroke="#5f4430" strokeWidth={3} />
-        <path d="M712 1408 C 770 1358 850 1358 908 1408" stroke="#8a6a4c" strokeWidth={14} fill="none" strokeLinecap="round" />
-        {/* little gate lantern */}
-        <g transform="translate(796 1352)">
-          <path d="M14 0v8" stroke="#463527" strokeWidth={3} />
-          <rect x={4} y={8} width={20} height={26} rx={8} fill="#e08c2f" stroke="#463527" strokeWidth={3} />
-          <circle cx={14} cy={21} r={5} fill="#ffd45e" />
-        </g>
+      {/* dirt patches under the lawn beds */}
+      {[
+        [250, 730],
+        [620, 790],
+        [330, 960],
+        [730, 1010],
+      ].map(([x, y], i) => (
+        <ellipse key={i} cx={x} cy={y} rx={62} ry={20} fill={night ? '#9a8a62' : '#d9c69a'} stroke={night ? '#7c6e4c' : '#c0a878'} strokeWidth={3} />
+      ))}
+
+      {/* pond, bottom-right */}
+      <ellipse cx={660} cy={1285} rx={300} ry={185} fill={night ? '#5f8a96' : '#a8cfdc'} stroke={night ? '#48707c' : '#8ab8c8'} strokeWidth={10} />
+      <ellipse cx={590} cy={1225} rx={110} ry={38} fill="rgba(255,255,255,0.4)" />
+      <path d="M800 1360c22 8 50 8 70-2M480 1250c14-10 34-12 52-8" stroke="rgba(255,255,255,0.5)" strokeWidth={5} fill="none" strokeLinecap="round" />
+      {/* lily pad + cattail decoration */}
+      <ellipse cx={780} cy={1240} rx={34} ry={13} fill={night ? '#4c7a50' : '#5e9457'} stroke="#3d6a44" strokeWidth={3} />
+      <g stroke="#57422e" strokeWidth={3}>
+        <path d="M930 1310c0-30 4-56 12-74" fill="none" />
+        <rect x={932} y={1212} width={13} height={30} rx={6.5} fill="#8a5f3c" />
       </g>
+      {/* rim stones */}
+      <g fill={night ? '#8d8d85' : '#c8bda9'} stroke={night ? '#6d6d66' : '#a89d89'} strokeWidth={3}>
+        <ellipse cx={352} cy={1240} rx={26} ry={11} />
+        <ellipse cx={520} cy={1440} rx={22} ry={9} />
+        <ellipse cx={905} cy={1180} rx={24} ry={10} />
+      </g>
+
+      {/* stepping stones */}
+      <g fill={night ? '#b5ab97' : '#efe9db'} stroke={night ? '#8d8578' : '#c8bda9'} strokeWidth={3}>
+        <ellipse cx={470} cy={520} rx={40} ry={14} />
+        <ellipse cx={452} cy={590} rx={34} ry={12} />
+        <ellipse cx={490} cy={668} rx={36} ry={13} />
+        <ellipse cx={545} cy={1010} rx={44} ry={16} />
+      </g>
+
+      {/* decorative bush, bottom-left */}
+      <g stroke="#4a5230" strokeWidth={4} fill={night ? '#3f5a40' : '#6ba05c'}>
+        <circle cx={70} cy={1520} r={64} />
+        <circle cx={170} cy={1548} r={54} />
+      </g>
+      <circle cx={112} cy={1500} r={12} fill="#7f9edb" stroke="#57422e" strokeWidth={2.6} opacity={night ? 1 : 0.85} />
     </g>
   );
 }
@@ -380,16 +475,15 @@ function Backdrop({ night }: { night: boolean }) {
 function NightOverlay() {
   return (
     <g pointerEvents="none">
-      <rect width={1000} height={1600} fill="#0b1d3a" opacity={0.32} />
-      <g transform="translate(432 74)">
-        <path d="M28 6a22 22 0 1 0 16 34A19 19 0 0 1 28 6Z" fill="#ffe9a3" stroke="#463527" strokeWidth={3} />
+      <rect width={1000} height={1600} fill="#1c2b4d" opacity={0.32} />
+      <g transform="translate(430 78)">
+        <path d="M28 6a22 22 0 1 0 16 34A19 19 0 0 1 28 6Z" fill="#ffe9a3" stroke="#57422e" strokeWidth={3} />
       </g>
       {[
-        [90, 60],
-        [280, 110],
-        [470, 50],
-        [640, 120],
-        [770, 40],
+        [60, 30],
+        [350, 24],
+        [520, 40],
+        [960, 26],
       ].map(([x, y], i) => (
         <path
           key={i}
@@ -403,7 +497,7 @@ function NightOverlay() {
   );
 }
 
-/* ── the tap popover ──────────────────────────────────────────────── */
+/* ── the tap popover (inspect / shelve / clear / claim) ───────────── */
 
 function SlotPopover({
   popover,
@@ -434,12 +528,12 @@ function SlotPopover({
     const total = OVERGROWN_PRICES.length;
     body = (
       <>
-        <div className="text-sm font-bold">Overgrown {def.label.toLowerCase()}</div>
+        <div className="font-display text-sm">Overgrown {def.label.toLowerCase()}</div>
         <p className="mt-1 text-xs opacity-75">
           Bramble has claimed this {def.type.replace('_', ' ')} spot. Prices rise with each of the {total} you clear.
         </p>
         <button
-          className="bg-leaf mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm font-bold text-white shadow hover:brightness-105 disabled:opacity-40"
+          className="ds-pill mt-2 flex w-full items-center justify-center gap-1.5 bg-leaf px-3 py-2 text-sm text-white hover:brightness-105 disabled:opacity-40"
           disabled={game.coins < price}
           onClick={() => {
             clearOvergrown_(popover.slotId);
@@ -455,12 +549,12 @@ function SlotPopover({
     const bought = game.expansionsBought[def.type] ?? 0;
     body = (
       <>
-        <div className="text-sm font-bold">{def.label}</div>
+        <div className="font-display text-sm">{def.label}</div>
         <p className="mt-1 text-xs opacity-75">
           Designated expansion ground ({def.type.replace('_', ' ')}). {bought}/{limit} claimed.
         </p>
         <button
-          className="bg-leaf mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm font-bold text-white shadow hover:brightness-105 disabled:opacity-40"
+          className="ds-pill mt-2 flex w-full items-center justify-center gap-1.5 bg-leaf px-3 py-2 text-sm text-white hover:brightness-105 disabled:opacity-40"
           disabled={game.coins < EXPANSION_SLOT_COST || bought >= limit}
           onClick={() => {
             buyExpansion_(popover.slotId);
@@ -474,9 +568,9 @@ function SlotPopover({
   } else if (!occ) {
     body = (
       <>
-        <div className="text-sm font-bold">{def.label}</div>
+        <div className="font-display text-sm">{def.label}</div>
         <p className="mt-1 text-xs opacity-75">
-          An open {def.type.replace('_', ' ')} spot. Choose a seed or shelved item in the Inventory to
+          An open {def.type.replace('_', ' ')} spot. Choose a seed or shelved item in the Inventory tab to
           place something here.
         </p>
       </>
@@ -485,13 +579,13 @@ function SlotPopover({
     const species = OBJECT_BY_ID[occ.item.speciesId];
     body = (
       <>
-        <div className="flex items-center gap-2 text-sm font-bold">
+        <div className="font-display flex items-center gap-2 text-sm">
           <Sprite id={species.id} size={28} /> {species.name}
         </div>
         <p className="mt-1 text-xs opacity-75">{species.blurb}</p>
         <TagChips tags={{ ...species.tags, ...(species.tagsAtNight ?? {}) }} />
         <button
-          className="mt-2 w-full rounded-xl bg-stone-200 px-3 py-2 text-sm font-bold hover:bg-stone-300"
+          className="ds-pill mt-2 w-full bg-cream px-3 py-2 text-sm hover:bg-wall"
           onClick={() => {
             shelve(occ.item.id);
             onClose();
@@ -514,16 +608,16 @@ function SlotPopover({
     body = (
       <>
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm font-bold">
+          <div className="font-display flex items-center gap-2 text-sm">
             <Sprite id={species.id} size={28} /> {species.name}
           </div>
-          <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-bold tracking-wide uppercase">
+          <span className="rounded-full bg-cream px-2 py-0.5 text-[10px] font-bold tracking-wide uppercase">
             {plant.stage}
           </span>
         </div>
         {dormant ? (
           <p className="mt-1 text-xs font-semibold text-slate-500">
-            Dormant — closed up and contributing no tags. One watering restores it fully. Nothing is
+            Dormant — closed up and contributing nothing. One watering restores it fully. Nothing is
             ever lost.
           </p>
         ) : (
@@ -538,14 +632,17 @@ function SlotPopover({
         <TagChips tags={species.tags} />
         <div className="mt-2 flex gap-2">
           <button
-            className="bg-pond flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-sm font-bold text-white shadow hover:brightness-105 disabled:opacity-40"
+            className="ds-pill flex flex-1 items-center justify-center gap-1.5 bg-pond px-3 py-2 text-sm text-white hover:brightness-105 disabled:opacity-40"
             disabled={!useful || game.coins < cost}
-            onClick={() => water(plant.id)}
+            onClick={() => {
+              water(plant.id);
+              onClose();
+            }}
           >
-            <Sprite id="tag_wet" size={16} /> Water · <Coin n={cost} light />
+            <Sprite id="watering_can" size={18} /> Water · <Coin n={cost} light />
           </button>
           <button
-            className="flex-1 rounded-xl bg-stone-200 px-3 py-2 text-sm font-bold hover:bg-stone-300 disabled:opacity-40"
+            className="ds-pill flex-1 bg-cream px-3 py-2 text-sm hover:bg-wall disabled:opacity-40"
             disabled={!shelvable.ok}
             title={shelvable.ok ? undefined : shelvable.reason}
             onClick={() => {
@@ -557,13 +654,14 @@ function SlotPopover({
           </button>
         </div>
         {!shelvable.ok && <p className="mt-1 text-[11px] opacity-60">Can't shelve: {shelvable.reason}</p>}
+        <p className="mt-1.5 text-[10px] opacity-45">Tip: tap the plant to water it · hold for Water-all</p>
       </>
     );
   }
 
   return (
     <div
-      className="absolute z-30 w-72 rounded-2xl bg-white/97 p-3 shadow-xl ring-1 ring-stone-200"
+      className="ds-card absolute z-30 w-72 p-3"
       style={{ left, top }}
       onClick={(e) => e.stopPropagation()}
     >
@@ -580,17 +678,17 @@ function ThirstBar({ fraction }: { fraction: number }) {
         <span>Hydration</span>
         <span>{pct}%</span>
       </div>
-      <div className="mt-0.5 h-2 w-full rounded-full bg-stone-200">
+      <div className="mt-0.5 h-2 w-full rounded-full bg-cream ring-1 ring-ink/15">
         <div
           className="h-2 rounded-full"
-          style={{ width: `${pct}%`, background: pct > 25 ? '#7fbfd6' : '#f4a261' }}
+          style={{ width: `${pct}%`, background: pct > 25 ? '#6fa8a0' : '#e88a5d' }}
         />
       </div>
     </div>
   );
 }
 
-/** Inline coin amount with the coin sprite — replaces the old 🪙 glyph. */
+/** Inline coin amount with the coin sprite. */
 export function Coin({ n, light }: { n: number; light?: boolean }) {
   return (
     <span className={`inline-flex items-center gap-0.5 font-bold ${light ? '' : 'text-ink'}`}>
@@ -606,7 +704,7 @@ export function TagChips({ tags }: { tags: Record<string, number | undefined> })
   return (
     <div className="mt-1.5 flex flex-wrap gap-1">
       {entries.map(([tag, v]) => (
-        <span key={tag} className="bg-leaf/15 text-leaf-deep inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold">
+        <span key={tag} className="inline-flex items-center gap-1 rounded-full bg-leaf/15 px-2 py-0.5 text-[11px] font-bold text-leaf-deep">
           <Sprite id={TAG_ICON[tag as keyof typeof TAG_ICON] ?? 'icon_leaf'} size={13} />
           {tag} +{v}
         </span>

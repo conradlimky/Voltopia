@@ -27,7 +27,7 @@ export function DevPanel() {
   if (!open) {
     return (
       <button
-        className="absolute bottom-6 left-32 z-20 rounded-full bg-white/60 p-1.5 opacity-40 shadow hover:opacity-90"
+        className="absolute bottom-24 left-5 z-20 rounded-full bg-white/60 p-1.5 opacity-40 shadow hover:opacity-90"
         onClick={toggle}
         title="Dev panel (`)"
       >

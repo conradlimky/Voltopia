@@ -10,12 +10,20 @@
   src/ui/art.tsx (sprite id = species id). Monochrome text glyphs (✓ ✕) are fine.
 - Mobile phone format: portrait scene (viewBox 1000×1600) inside .phone-frame;
   desktop letterboxes the sides. Never revert to landscape.
-- Theme tokens live in the @theme block of src/index.css. The intended final
-  theme is the "Habitat Garden States" Claude Design project
-  (https://claude.ai/design/p/2ea21056-13df-4fc7-93fe-784c5428421a) — NOT yet
-  imported (needs /design-login in an interactive session, or the exported
-  .dc.html + _ds bundle dropped into docs/design/). When it lands, apply it as
-  a token + layout pass in index.css and art.tsx colors only.
+- Theme tokens live in the @theme block of src/index.css and FOLLOW THE
+  PUBLISHED DESIGN artifact "Garden growth stages review"
+  (https://claude.ai/code/artifact/f47703a2-a34b-4331-ae24-8dc88e4040cc):
+  ink #57422e, Caprasimo display + Figtree body (served from public/fonts —
+  the design's own woff2 files), gold #e2b13c coins, terracotta #c67139 CTAs,
+  sage greens, cream cards with 2px ink borders (.ds-card / .ds-pill).
+- UI structure per that design: tree "Tabs" button TOP-LEFT opens the menu
+  (Garden/Shop/Missions/Inventory/Parcels/Field Guide/Social); DAY chip
+  top-right; dev ×100 toggle in the status row; floating Field Guide album
+  card at the bottom. Garden tag totals are NEVER shown to players.
+- Watering: TAP a plant waters it (pour animation); when watering does
+  nothing, tap inspects instead. LONG-PRESS or shift-click a plant opens the
+  Water-all confirmation. There is no standalone water-all button.
+- Parcels live in the Parcels tab (chest slots), not in the scene.
 
 ## Source of truth, in precedence order
 1. `docs/ECONOMY.md` — solved economy, slot layout, two-stage spawn, shelving

@@ -148,43 +148,40 @@ export interface SlotDef {
 }
 
 export const SLOT_DEFS: SlotDef[] = [
-  // Soil — lawn beds ×4, planter box ×2
-  { id: 'soil_1', type: 'soil', x: 300, y: 770, start: 'open', label: 'Lawn bed' },
-  { id: 'soil_2', type: 'soil', x: 560, y: 830, start: 'open', label: 'Lawn bed' },
-  { id: 'soil_3', type: 'soil', x: 330, y: 970, start: 'open', label: 'Lawn bed' },
-  { id: 'soil_4', type: 'soil', x: 620, y: 1010, start: 'open', label: 'Lawn bed' },
-  { id: 'soil_5', type: 'soil', x: 700, y: 615, start: 0, label: 'Planter box' },
-  { id: 'soil_6', type: 'soil', x: 855, y: 635, start: 3, label: 'Planter box' },
-  // Water's edge — pond rim ×3
-  { id: 'water_1', type: 'water_edge', x: 175, y: 1115, start: 'open', label: 'Pond rim' },
-  { id: 'water_2', type: 'water_edge', x: 430, y: 1140, start: 1, label: 'Pond rim' },
-  { id: 'water_3', type: 'water_edge', x: 160, y: 1350, start: 6, label: 'Pond rim' },
-  // Paving — porch ×2, stepping stone
-  { id: 'pave_1', type: 'paving', x: 705, y: 480, start: 'open', label: 'Porch' },
-  { id: 'pave_2', type: 'paving', x: 858, y: 490, start: 'open', label: 'Porch' },
-  { id: 'pave_3', type: 'paving', x: 585, y: 1225, start: 4, label: 'Stepping stone' },
-  // Vertical — fence, wall hook
-  { id: 'vert_1', type: 'vertical', x: 190, y: 415, start: 2, label: 'Fence' },
-  { id: 'vert_2', type: 'vertical', x: 645, y: 330, start: 7, label: 'Wall hook' },
-  // Elevated — tree branch, window ledge
-  { id: 'elev_1', type: 'elevated', x: 150, y: 250, start: 5, label: 'Tree branch' },
-  { id: 'elev_2', type: 'elevated', x: 843, y: 345, start: 'open', label: 'Window ledge' },
+  // Soil — lawn beds ×4, planter box ×2 (design: house band top, yard below)
+  { id: 'soil_1', type: 'soil', x: 250, y: 720, start: 'open', label: 'Lawn bed' },
+  { id: 'soil_2', type: 'soil', x: 620, y: 780, start: 'open', label: 'Lawn bed' },
+  { id: 'soil_3', type: 'soil', x: 330, y: 950, start: 'open', label: 'Lawn bed' },
+  { id: 'soil_4', type: 'soil', x: 730, y: 1000, start: 'open', label: 'Lawn bed' },
+  { id: 'soil_5', type: 'soil', x: 190, y: 505, start: 0, label: 'Planter box' },
+  { id: 'soil_6', type: 'soil', x: 855, y: 520, start: 3, label: 'Planter box' },
+  // Water's edge — pond rim ×3 (pond bottom-right per the design)
+  { id: 'water_1', type: 'water_edge', x: 420, y: 1180, start: 'open', label: 'Pond rim' },
+  { id: 'water_2', type: 'water_edge', x: 690, y: 1105, start: 1, label: 'Pond rim' },
+  { id: 'water_3', type: 'water_edge', x: 855, y: 1400, start: 6, label: 'Pond rim' },
+  // Paving — porch (veranda deck) ×2, stepping stone
+  { id: 'pave_1', type: 'paving', x: 640, y: 345, start: 'open', label: 'Porch' },
+  { id: 'pave_2', type: 'paving', x: 845, y: 350, start: 'open', label: 'Porch' },
+  { id: 'pave_3', type: 'paving', x: 545, y: 1000, start: 4, label: 'Stepping stone' },
+  // Vertical — trellis on the wall, wall hook
+  { id: 'vert_1', type: 'vertical', x: 152, y: 240, start: 2, label: 'Trellis' },
+  { id: 'vert_2', type: 'vertical', x: 512, y: 205, start: 7, label: 'Wall hook' },
+  // Elevated — fig branch peeking over the roof, window ledge
+  { id: 'elev_1', type: 'elevated', x: 130, y: 96, start: 5, label: 'Fig branch' },
+  { id: 'elev_2', type: 'elevated', x: 745, y: 252, start: 'open', label: 'Window ledge' },
   // Designated expansion areas — EXPANSION_SLOT_COST each, EXPANSION_LIMIT caps
-  { id: 'xwater_1', type: 'water_edge', x: 140, y: 1228, start: 'expansion', label: 'Far pond rim' },
-  { id: 'xwater_2', type: 'water_edge', x: 355, y: 1430, start: 'expansion', label: 'Pond shallows' },
-  { id: 'xsoil_1', type: 'soil', x: 790, y: 920, start: 'expansion', label: 'New bed' },
-  { id: 'xelev_1', type: 'elevated', x: 360, y: 205, start: 'expansion', label: 'High branch' },
+  { id: 'xwater_1', type: 'water_edge', x: 330, y: 1345, start: 'expansion', label: 'Far pond rim' },
+  { id: 'xwater_2', type: 'water_edge', x: 620, y: 1455, start: 'expansion', label: 'Pond shallows' },
+  { id: 'xsoil_1', type: 'soil', x: 155, y: 1120, start: 'expansion', label: 'New bed' },
+  { id: 'xelev_1', type: 'elevated', x: 292, y: 78, start: 'expansion', label: 'High branch' },
 ];
 
 /** Where visitors stand. Three concurrent visitors max (balance.ts). */
 export const VISITOR_ANCHORS = [
-  { x: 420, y: 1190, zone: 'pond' },
-  { x: 470, y: 880, zone: 'lawn' },
-  { x: 760, y: 1120, zone: 'path' },
+  { x: 430, y: 470, zone: 'steps' },
+  { x: 265, y: 1180, zone: 'yard' },
+  { x: 560, y: 1330, zone: 'pond' },
 ] as const;
-
-/** Gate area (packages pile up here). */
-export const GATE = { x: 800, y: 1490 };
 
 /* ═══════════════════════════════════════════════════════════════════════
    QUESTS — scheme §10. The list is literally the government poster.
