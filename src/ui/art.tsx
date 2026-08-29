@@ -527,9 +527,9 @@ const magic_seed = (
 
 const form_seedling = (
   <g>
-    <path d="M32 56V38" stroke="#5d8c46" strokeWidth={4} strokeLinecap="round" />
-    <path d="M32 40c-2-10-9-14-16-13 2 8 8 13 16 13Z" fill="#8fbf6a" {...out()} />
-    <path d="M32 36c2-8 8-12 14-11-2 7-7 11-14 11Z" fill="#5da267" {...out()} />
+    <path d="M32 56V38" stroke="#7d4bb0" strokeWidth={4} strokeLinecap="round" />
+    <path d="M32 40c-2-10-9-14-16-13 2 8 8 13 16 13Z" fill="#bd8ae0" {...out()} />
+    <path d="M32 36c2-8 8-12 14-11-2 7-7 11-14 11Z" fill="#9a5fc7" {...out()} />
     <ellipse cx={32} cy={57} rx={11} ry={3} fill="#8a6a4c" opacity={0.5} />
   </g>
 );
@@ -538,9 +538,9 @@ const form_sapling = (
   <g>
     <path d="M32 56V26" stroke="#8a6a4c" strokeWidth={5} strokeLinecap="round" />
     <path d="M32 40c-6-2-10-6-11-12M32 34c5-2 9-6 10-11" stroke="#7a563a" strokeWidth={3} strokeLinecap="round" fill="none" />
-    <circle cx={24} cy={22} r={12} fill="#5e9457" {...out()} />
-    <circle cx={40} cy={20} r={13} fill="#74ac62" {...out()} />
-    <circle cx={33} cy={30} r={11} fill="#5e9457" stroke="none" />
+    <circle cx={24} cy={22} r={12} fill="#9a5fc7" {...out()} />
+    <circle cx={40} cy={20} r={13} fill="#c89be8" {...out()} />
+    <circle cx={33} cy={30} r={11} fill="#9a5fc7" stroke="none" />
     <ellipse cx={32} cy={57} rx={13} ry={3.4} fill="#8a6a4c" opacity={0.5} />
   </g>
 );
@@ -549,10 +549,10 @@ const form_tree = (
   <g>
     <path d="M30 58V30" stroke="#7a563a" strokeWidth={7} strokeLinecap="round" />
     <path d="M30 40c-7-2-11-8-11-14M31 34c6-3 10-9 10-15" stroke="#7a563a" strokeWidth={4} strokeLinecap="round" fill="none" />
-    <circle cx={20} cy={22} r={14} fill="#4f7d4a" {...out()} />
-    <circle cx={44} cy={20} r={15} fill="#5e9457" {...out()} />
-    <circle cx={32} cy={12} r={15} fill="#74ac62" {...out()} />
-    <circle cx={32} cy={30} r={13} fill="#4f7d4a" stroke="none" />
+    <circle cx={20} cy={22} r={14} fill="#6a3494" {...out()} />
+    <circle cx={44} cy={20} r={15} fill="#9a5fc7" {...out()} />
+    <circle cx={32} cy={12} r={15} fill="#c89be8" {...out()} />
+    <circle cx={32} cy={30} r={13} fill="#6a3494" stroke="none" />
     <ellipse cx={30} cy={59} rx={16} ry={4} fill="#8a6a4c" opacity={0.5} />
   </g>
 );
@@ -561,12 +561,12 @@ const form_huge_tree = (
   <g>
     <path d="M30 60V26" stroke="#6d4a2c" strokeWidth={9} strokeLinecap="round" />
     <path d="M30 40c-9-2-14-9-14-17M31 34c8-3 13-10 13-18M30 48c-6-1-10-5-11-10" stroke="#6d4a2c" strokeWidth={4.5} strokeLinecap="round" fill="none" />
-    <circle cx={16} cy={22} r={15} fill="#3f6a3a" {...out()} />
-    <circle cx={48} cy={20} r={16} fill="#4f7d4a" {...out()} />
-    <circle cx={32} cy={9} r={17} fill="#5e9457" {...out()} />
-    <circle cx={32} cy={30} r={15} fill="#3f6a3a" stroke="none" />
-    <circle cx={24} cy={16} r={9} fill="#74ac62" stroke="none" />
-    <circle cx={44} cy={30} r={8} fill="#74ac62" stroke="none" />
+    <circle cx={16} cy={22} r={15} fill="#532778" {...out()} />
+    <circle cx={48} cy={20} r={16} fill="#6a3494" {...out()} />
+    <circle cx={32} cy={9} r={17} fill="#9a5fc7" {...out()} />
+    <circle cx={32} cy={30} r={15} fill="#532778" stroke="none" />
+    <circle cx={24} cy={16} r={9} fill="#c89be8" stroke="none" />
+    <circle cx={44} cy={30} r={8} fill="#c89be8" stroke="none" />
     {/* golden fruit — legendary */}
     {[
       [20, 24],

@@ -493,6 +493,12 @@ export const OCR = {
   charWhitelist: '0123456789.°CF',
   /** Fraction of the frame the aim box covers (centered). */
   aimBox: { w: 0.62, h: 0.4 },
+  /**
+   * Reject reads below this Tesseract confidence (0–100). A warped
+   * seven-segment misread (e.g. 3→8) tends to come back low-confidence; this
+   * stops a shaky scan from being accepted as a passing number.
+   */
+  minConfidence: 72,
 };
 
 /**

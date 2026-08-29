@@ -49,6 +49,7 @@ export interface OcrResult {
   passed: boolean;
   text: string;
   value: number | null;
+  confidence?: number;
   hint?: string;
 }
 
@@ -119,8 +120,11 @@ function preprocess(src: HTMLCanvasElement, sevenSegment: boolean): HTMLCanvasEl
     bin[i] = (inkIsDark ? below : !below) ? 1 : 0;
   }
 
-  // Dilate the ink to connect segment gaps (heavier for seven-segment).
-  const passes = sevenSegment ? 2 : 1;
+  // Light dilation solidifies thin printed strokes. Seven-segment digits are
+  // NOT dilated: the ssd_int model is trained on genuinely gapped displays, so
+  // bridging the gaps warps the shapes (a 3 starts to look like an 8/9) and
+  // causes false positives. Keep their natural gaps intact.
+  const passes = sevenSegment ? 0 : 1;
   let cur = bin;
   for (let p = 0; p < passes; p++) {
     const next = new Uint8Array(w * h);
@@ -171,10 +175,21 @@ export async function runOcr(missionId: string, canvas: HTMLCanvasElement): Prom
     const prepped = preprocess(canvas, !!OCR_SEVEN_SEGMENT[missionId]);
     const { data } = await worker.recognize(prepped);
     const text = (data.text || '').replace(/\s+/g, ' ').trim();
-    const m = rule.extract.exec(text);
-    const value = m ? parseFloat(m[1]) : null;
-    const passed = value !== null && rule.ok(value);
-    return { ran: true, passed, text, value, hint: rule.hint };
+    const confidence = typeof data.confidence === 'number' ? data.confidence : 0;
+
+    // Pull EVERY number the rule's pattern matches, not just the first. If the
+    // frame yields more than one distinct value the read is ambiguous (a stray
+    // ghost segment, or two numbers in view) — reject rather than gamble on the
+    // one that happens to pass.
+    const g = new RegExp(rule.extract.source, 'g');
+    const found: number[] = [];
+    for (let m = g.exec(text); m; m = g.exec(text)) found.push(parseFloat(m[1]));
+    const distinct = [...new Set(found)];
+    const value = distinct.length === 1 ? distinct[0] : null;
+
+    const passed =
+      value !== null && confidence >= OCR.minConfidence && rule.ok(value);
+    return { ran: true, passed, text, value, confidence, hint: rule.hint };
   } catch {
     return { ran: false, passed: false, text: '', value: null, hint: rule.hint };
   }
