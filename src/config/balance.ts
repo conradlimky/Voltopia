@@ -494,11 +494,14 @@ export const OCR = {
   /** Fraction of the frame the aim box covers (centered). */
   aimBox: { w: 0.62, h: 0.4 },
   /**
-   * Reject reads below this Tesseract confidence (0–100). A warped
-   * seven-segment misread (e.g. 3→8) tends to come back low-confidence; this
-   * stops a shaky scan from being accepted as a passing number.
+   * Reject reads below this Tesseract confidence (0–100). Confidence guards
+   * only against garbled digits — the 25–32 range rule already rejects any
+   * clearly-read out-of-range value (e.g. 18). Seven-segment reads off a phone
+   * camera land lower than clean printed digits, so this floor is deliberately
+   * modest: high enough to drop a scrambled scan, low enough that a legible 25
+   * is accepted.
    */
-  minConfidence: 72,
+  minConfidence: 55,
 };
 
 /**
