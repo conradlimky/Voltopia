@@ -48,12 +48,18 @@ function load(): GameState {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as GameState;
+      const parsed = JSON.parse(raw) as GameState & { packages?: unknown[] };
       if (parsed.version === SAVE_VERSION) {
-        // Older saves from before the profile existed get the default;
-        // saves that predate the tutorial have clearly outgrown it.
+        // Backfill any field a save from an earlier build of this version
+        // is missing — otherwise reading e.g. game.magicSeeds.length in a
+        // later render crashes the whole app. Every added GameState field
+        // MUST have a default here.
         parsed.profile ??= { name: 'Gardener', avatar: 'munchkin_cat', showcase: [] };
         parsed.tutorialDone ??= true;
+        // Magic-seed rework: old saves have `packages` but no magicSeeds/shower.
+        parsed.magicSeeds ??= [];
+        parsed.shower ??= { startedAt: null };
+        delete parsed.packages;
         return parsed;
       }
     }
