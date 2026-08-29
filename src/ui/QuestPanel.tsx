@@ -17,6 +17,8 @@ import { dayOf, periodOf } from '../engine/clock';
 import { isDoneThisPeriod } from '../engine/quests';
 import { CameraCapture } from '../capture/CameraCapture';
 import { useStore } from '../state/store';
+import { Sprite } from './art';
+import { Coin } from './GardenScene';
 import { Card, SectionTitle } from './Panels';
 
 type CaptureTask =
@@ -34,9 +36,9 @@ export function QuestPanel() {
 
   return (
     <>
-      <div className="rounded-2xl bg-leaf/10 p-3 text-[11px] leading-4 font-semibold ring-1 ring-leaf/30">
+      <div className="bg-leaf/10 ring-leaf/30 rounded-2xl p-3 text-[11px] leading-4 font-semibold ring-1">
         These are Singapore's own guidelines, made playable. Stronger evidence pays more — it never
-        gates the reward: declared ×1.0 · 📷 photo ×1.25 · 📷📷 paired ×1.6.
+        gates the reward: declared ×1.0 · photo ×1.25 · paired ×1.6.
       </div>
 
       <SectionTitle>Daily — {today}</SectionTitle>
@@ -47,32 +49,35 @@ export function QuestPanel() {
           const base = DAILY_QUEST_COINS[q.id];
           return (
             <Card key={q.id}>
-              <div className="flex items-center gap-2">
-                <span className="text-2xl">{q.emoji}</span>
+              <div className="flex items-center gap-2.5">
+                <Sprite id={q.icon} size={34} />
                 <div className="flex-1">
                   <div className="text-sm font-bold">{q.name}</div>
                   <div className="text-[10px] opacity-55">{q.guideline}</div>
                 </div>
-                {done && <span className="text-xl">✅</span>}
+                {done && <Sprite id="icon_check" size={26} />}
               </div>
               {done ? (
-                <p className="mt-1.5 text-xs font-semibold text-leaf">
-                  Done today — +🪙{completion!.coins}
+                <p className="text-leaf-deep mt-1.5 text-xs font-semibold">
+                  Done today — +{completion!.coins} coins
                   {completion!.tier > 1 ? ` (evidence ×${EVIDENCE_MULTIPLIER[completion!.tier]})` : ''}
                 </p>
               ) : q.auto ? (
                 <p className="mt-1.5 text-xs opacity-60">Completes itself when you show up. That's the point.</p>
               ) : (
                 <div className="mt-2 flex flex-wrap gap-1.5">
-                  <TierBtn onClick={() => completeDaily_(q.id, 1)}>Declared · 🪙{base}</TierBtn>
+                  <TierBtn onClick={() => completeDaily_(q.id, 1)}>
+                    Declared · <Coin n={base} />
+                  </TierBtn>
                   {q.tiers.includes(2) && (
                     <TierBtn onClick={() => setCapture({ kind: 'daily', questId: q.id, tier: 2 })}>
-                      📷 Photo · 🪙{Math.round(base * EVIDENCE_MULTIPLIER[2])}
+                      <Sprite id="icon_camera" size={15} /> Photo · <Coin n={Math.round(base * EVIDENCE_MULTIPLIER[2])} />
                     </TierBtn>
                   )}
                   {q.tiers.includes(3) && (
                     <TierBtn primary onClick={() => setCapture({ kind: 'daily', questId: q.id, tier: 3 })}>
-                      📷📷 Paired · 🪙{Math.round(base * EVIDENCE_MULTIPLIER[3])}
+                      <Sprite id="icon_camera" size={15} />
+                      <Sprite id="icon_camera" size={15} /> Paired · <Coin n={Math.round(base * EVIDENCE_MULTIPLIER[3])} light />
                     </TierBtn>
                   )}
                 </div>
@@ -95,23 +100,25 @@ export function QuestPanel() {
           const done = isDoneThisPeriod(game, q.id, now);
           return (
             <Card key={q.id}>
-              <div className="flex items-center gap-2">
-                <span className="text-2xl">{q.emoji}</span>
+              <div className="flex items-center gap-2.5">
+                <Sprite id={q.icon} size={34} />
                 <div className="flex-1">
                   <div className="text-sm font-bold">{q.name}</div>
                   <div className="text-[10px] opacity-55">{q.benchmark}</div>
                 </div>
-                {done && <span className="text-xl">✅</span>}
+                {done && <Sprite id="icon_check" size={26} />}
               </div>
               {done ? (
-                <p className="mt-1.5 text-xs font-semibold text-leaf">Done this period.</p>
+                <p className="text-leaf-deep mt-1.5 text-xs font-semibold">Done this period.</p>
               ) : (
-                <TierBtn
-                  primary
-                  onClick={() => setCapture({ kind: 'label', questId: q.id as 'appliance_4_ticks' | 'fitting_2_ticks' })}
-                >
-                  📷 Photograph the label · 🪙{BENCHMARK_QUEST_COINS[q.id]} + 🏮 package
-                </TierBtn>
+                <div className="mt-2">
+                  <TierBtn
+                    primary
+                    onClick={() => setCapture({ kind: 'label', questId: q.id as 'appliance_4_ticks' | 'fitting_2_ticks' })}
+                  >
+                    <Sprite id="icon_camera" size={15} /> Photograph the label · <Coin n={BENCHMARK_QUEST_COINS[q.id]} light /> + package
+                  </TierBtn>
+                </div>
               )}
             </Card>
           );
@@ -145,7 +152,7 @@ function TierBtn({
 }) {
   return (
     <button
-      className={`rounded-xl px-2.5 py-1.5 text-xs font-bold shadow-sm ${
+      className={`flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-bold shadow-sm ${
         primary ? 'bg-leaf text-white hover:brightness-105' : 'bg-stone-100 ring-1 ring-stone-200 hover:bg-stone-200'
       }`}
       onClick={onClick}
@@ -165,7 +172,9 @@ function BaselineCard() {
 
   return (
     <Card className="bg-sky-50/70">
-      <div className="text-sm font-bold">📏 Your baseline</div>
+      <div className="flex items-center gap-1.5 text-sm font-bold">
+        <Sprite id="icon_label" size={20} /> Your baseline
+      </div>
       {!b ? (
         <p className="mt-1 text-xs opacity-70">
           Your first submitted bill of each type becomes your personal baseline. Every later bill plots
@@ -218,14 +227,14 @@ function Trend({ label, baseline, target, subs }: { label: string; baseline: num
           const under = v <= target;
           return (
             <g key={i}>
-              <rect x={8 + i * (bw + 8)} y={h - bh} width={bw} height={bh} rx={4} fill={under ? '#7fb069' : '#f4a261'} />
-              <text x={8 + i * (bw + 8) + bw / 2} y={h - bh - 3} fontSize={9} textAnchor="middle" fill="#4a3f35" opacity={0.7}>
+              <rect x={8 + i * (bw + 8)} y={h - bh} width={bw} height={bh} rx={4} fill={under ? '#6fa35c' : '#f4a261'} />
+              <text x={8 + i * (bw + 8) + bw / 2} y={h - bh - 3} fontSize={9} textAnchor="middle" fill="#463527" opacity={0.7}>
                 {Math.round(v)}
               </text>
             </g>
           );
         })}
-        <line x1={0} x2={w} y1={h - (baseline / max) * (h - 12)} y2={h - (baseline / max) * (h - 12)} stroke="#4a3f35" strokeWidth={1.5} strokeDasharray="4 3" opacity={0.5} />
+        <line x1={0} x2={w} y1={h - (baseline / max) * (h - 12)} y2={h - (baseline / max) * (h - 12)} stroke="#463527" strokeWidth={1.5} strokeDasharray="4 3" opacity={0.5} />
         <line x1={0} x2={w} y1={h - (target / max) * (h - 12)} y2={h - (target / max) * (h - 12)} stroke="#2a9d8f" strokeWidth={1.5} strokeDasharray="2 3" opacity={0.7} />
       </svg>
     </div>
@@ -245,16 +254,16 @@ function WaterBillCard() {
 
   return (
     <Card>
-      <div className="flex items-center gap-2">
-        <span className="text-2xl">{q.emoji}</span>
+      <div className="flex items-center gap-2.5">
+        <Sprite id={q.icon} size={34} />
         <div className="flex-1">
           <div className="text-sm font-bold">{q.name}</div>
           <div className="text-[10px] opacity-55">{q.benchmark}</div>
         </div>
-        {done && <span className="text-xl">✅</span>}
+        {done && <Sprite id="icon_check" size={26} />}
       </div>
       {done ? (
-        <p className="mt-1.5 text-xs font-semibold text-leaf">Submitted this period ({periodOf(now)}).</p>
+        <p className="text-leaf-deep mt-1.5 text-xs font-semibold">Submitted this period ({periodOf(now)}).</p>
       ) : (
         <>
           <div className="mt-2 grid grid-cols-3 gap-1.5">
@@ -262,17 +271,24 @@ function WaterBillCard() {
             <LabeledInput label="people" value={household} onChange={setHousehold} placeholder="4" />
             <LabeledInput label="days" value={days} onChange={setDays} placeholder="30" />
           </div>
-          <TierBtn
-            primary
-            onClick={() => {
-              const r = submitWater_({ cubicMetres: +m3, householdSize: +household, days: +days });
-              if (r.ok) {
-                toast(r.met ? '🧙' : '📏', r.met ? 'Under 130 L — the Wizard is coming!' : `Recorded${r.baselineCaptured ? ' as your baseline' : ''}. Under 130 L summons the Wizard.`);
-              }
-            }}
-          >
-            Submit bill figures · 🪙{BENCHMARK_QUEST_COINS.water_under_130L} if under target
-          </TierBtn>
+          <div className="mt-2">
+            <TierBtn
+              primary
+              onClick={() => {
+                const r = submitWater_({ cubicMetres: +m3, householdSize: +household, days: +days });
+                if (r.ok) {
+                  toast(
+                    r.met ? 'icon_wizard_hat' : 'icon_label',
+                    r.met
+                      ? 'Under 130 L — the Wizard is coming!'
+                      : `Recorded${r.baselineCaptured ? ' as your baseline' : ''}. Under 130 L summons the Wizard.`,
+                  );
+                }
+              }}
+            >
+              Submit bill figures · <Coin n={BENCHMARK_QUEST_COINS.water_under_130L} light /> if under target
+            </TierBtn>
+          </div>
           <p className="mt-1 text-[10px] opacity-50">
             From your PUB bill. Only the derived figure is stored — never the document.
           </p>
@@ -295,18 +311,18 @@ function ElectricityBillCard() {
 
   return (
     <Card>
-      <div className="flex items-center gap-2">
-        <span className="text-2xl">{q.emoji}</span>
+      <div className="flex items-center gap-2.5">
+        <Sprite id={q.icon} size={34} />
         <div className="flex-1">
           <div className="text-sm font-bold">{q.name}</div>
           <div className="text-[10px] opacity-55">
             {q.benchmark} — {flat}: {avg} kWh
           </div>
         </div>
-        {done && <span className="text-xl">✅</span>}
+        {done && <Sprite id="icon_check" size={26} />}
       </div>
       {done ? (
-        <p className="mt-1.5 text-xs font-semibold text-leaf">Submitted this period ({periodOf(now)}).</p>
+        <p className="text-leaf-deep mt-1.5 text-xs font-semibold">Submitted this period ({periodOf(now)}).</p>
       ) : (
         <>
           <div className="mt-2 flex gap-1.5">
@@ -314,7 +330,7 @@ function ElectricityBillCard() {
             <label className="flex-1 text-[10px] font-bold uppercase opacity-60">
               flat type
               <select
-                className="mt-0.5 w-full rounded-lg bg-stone-100 px-2 py-1.5 text-sm font-semibold text-ink normal-case ring-1 ring-stone-200"
+                className="text-ink mt-0.5 w-full rounded-lg bg-stone-100 px-2 py-1.5 text-sm font-semibold normal-case ring-1 ring-stone-200"
                 value={flat}
                 onChange={(e) => setFlat(e.target.value)}
               >
@@ -324,17 +340,24 @@ function ElectricityBillCard() {
               </select>
             </label>
           </div>
-          <TierBtn
-            primary
-            onClick={() => {
-              const r = submitElectricity_({ kwh: +kwh, flatType: flat });
-              if (r.ok) {
-                toast(r.met ? '🧙' : '📏', r.met ? 'Under your flat-type average — the Wizard is coming!' : `Recorded${r.baselineCaptured ? ' as your baseline' : ''}. Beat ${avg} kWh to summon the Wizard.`);
-              }
-            }}
-          >
-            Submit bill figures · 🪙{BENCHMARK_QUEST_COINS.electricity_under_average} if under average
-          </TierBtn>
+          <div className="mt-2">
+            <TierBtn
+              primary
+              onClick={() => {
+                const r = submitElectricity_({ kwh: +kwh, flatType: flat });
+                if (r.ok) {
+                  toast(
+                    r.met ? 'icon_wizard_hat' : 'icon_label',
+                    r.met
+                      ? 'Under your flat-type average — the Wizard is coming!'
+                      : `Recorded${r.baselineCaptured ? ' as your baseline' : ''}. Beat ${avg} kWh to summon the Wizard.`,
+                  );
+                }
+              }}
+            >
+              Submit bill figures · <Coin n={BENCHMARK_QUEST_COINS.electricity_under_average} light /> if under average
+            </TierBtn>
+          </div>
         </>
       )}
     </Card>
@@ -358,7 +381,7 @@ function LabeledInput({
       <input
         type="number"
         inputMode="decimal"
-        className="mt-0.5 w-full rounded-lg bg-stone-100 px-2 py-1.5 text-sm font-semibold text-ink normal-case ring-1 ring-stone-200"
+        className="text-ink mt-0.5 w-full rounded-lg bg-stone-100 px-2 py-1.5 text-sm font-semibold normal-case ring-1 ring-stone-200"
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}

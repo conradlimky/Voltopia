@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { RARITIES, type TraderTier } from '../config/balance';
 import { CREATURES, TRADERS } from '../config/content';
 import { useStore } from '../state/store';
+import { Sprite } from './art';
 
 export function DevPanel() {
   const open = useStore((s) => s.devOpen);
@@ -26,19 +27,21 @@ export function DevPanel() {
   if (!open) {
     return (
       <button
-        className="absolute bottom-4 left-40 z-20 rounded-full bg-white/60 px-2.5 py-1 text-xs opacity-40 shadow hover:opacity-90"
+        className="absolute bottom-6 left-32 z-20 rounded-full bg-white/60 p-1.5 opacity-40 shadow hover:opacity-90"
         onClick={toggle}
         title="Dev panel (`)"
       >
-        🐞
+        <Sprite id="icon_dev" size={18} />
       </button>
     );
   }
 
   return (
-    <div className="absolute top-14 left-3 z-40 w-80 rounded-2xl bg-ink/95 p-4 text-white shadow-2xl">
+    <div className="bg-ink/95 absolute top-12 right-4 left-4 z-40 rounded-2xl p-4 text-white shadow-2xl">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-bold tracking-wide uppercase">🐞 Dev / demo</h2>
+        <h2 className="flex items-center gap-1.5 text-sm font-bold tracking-wide uppercase">
+          <Sprite id="icon_dev" size={18} /> Dev / demo
+        </h2>
         <button className="rounded-full bg-white/15 px-2 text-sm hover:bg-white/25" onClick={toggle}>
           ✕
         </button>
@@ -70,7 +73,7 @@ export function DevPanel() {
             <optgroup key={r} label={r} className="bg-ink">
               {CREATURES.filter((c) => c.rarity === r).map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.emoji} {c.name}
+                  {c.name}
                 </option>
               ))}
             </optgroup>
@@ -82,13 +85,15 @@ export function DevPanel() {
       <Section label="Summon trader">
         {(Object.keys(TRADERS) as TraderTier[]).map((t) => (
           <Btn key={t} onClick={() => devTrader(t)} title={TRADERS[t].name}>
-            {TRADERS[t].emoji}
+            <Sprite id={TRADERS[t].art} size={22} />
           </Btn>
         ))}
       </Section>
 
       <Section label="Cheats">
-        <Btn onClick={() => devCoins(500)}>+500 🪙</Btn>
+        <Btn onClick={() => devCoins(500)}>
+          +500 <Sprite id="icon_coin" size={14} />
+        </Btn>
         <Btn onClick={devGrow}>Grow all</Btn>
         <Btn onClick={devAllSeeds_}>All seeds</Btn>
       </Section>
@@ -128,7 +133,7 @@ function Btn({
   return (
     <button
       title={title}
-      className={`rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors ${
+      className={`flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold transition-colors ${
         danger
           ? 'bg-red-400/30 hover:bg-red-400/50'
           : active

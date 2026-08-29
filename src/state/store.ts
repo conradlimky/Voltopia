@@ -5,6 +5,8 @@
  * The 1 Hz UI tick calls `tick()`, which advances `now` and runs the pure
  * catch-up pass only when it has real work — the interval drives RENDERING,
  * never game state (CLAUDE.md law).
+ *
+ * Toast icons are sprite ids from src/ui/art.tsx — no platform emoji.
  */
 import { create } from 'zustand';
 import * as B from '../config/balance';
@@ -43,7 +45,11 @@ function load(): GameState {
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as GameState;
-      if (parsed.version === SAVE_VERSION) return parsed;
+      if (parsed.version === SAVE_VERSION) {
+        // Older saves from before the profile existed get the default.
+        parsed.profile ??= { name: 'Gardener', avatar: 'sparrow', showcase: [] };
+        return parsed;
+      }
     }
   } catch {
     // fall through to a fresh save
@@ -61,7 +67,7 @@ function persist(state: GameState) {
 
 export interface Toast {
   id: number;
-  emoji: string;
+  icon: string; // sprite id
   text: string;
 }
 
@@ -69,7 +75,7 @@ export type Placement =
   | { kind: 'seed'; speciesId: string }
   | { kind: 'shelf'; itemId: string; speciesId: string; isPlant: boolean };
 
-export type Panel = 'inventory' | 'guide' | 'quests' | 'shop' | null;
+export type Panel = 'inventory' | 'guide' | 'quests' | 'shop' | 'social' | 'profile' | null;
 
 export interface OpeningFlow {
   pkg: PackageInstance;
@@ -88,7 +94,7 @@ interface Store {
   devOpen: boolean;
 
   tick: () => void;
-  toast: (emoji: string, text: string) => void;
+  toast: (icon: string, text: string) => void;
   dismissToast: (id: number) => void;
   setPanel: (p: Panel) => void;
   startPlacement: (p: Placement) => void;
@@ -110,6 +116,7 @@ interface Store {
   openPackage_: (pkgId: string) => void;
   closeOpening: () => void;
   clearTraderBanner: () => void;
+  setProfile: (patch: Partial<GameState['profile']>) => void;
 
   toggleDev: () => void;
   devSetScale: (scale: number) => void;
@@ -135,8 +142,8 @@ export const useStore = create<Store>((set, get) => {
     set({ game, now: gameNow(game.clock) });
   };
 
-  const pushToast = (emoji: string, text: string) => {
-    const t: Toast = { id: toastSeq++, emoji, text };
+  const pushToast = (icon: string, text: string) => {
+    const t: Toast = { id: toastSeq++, icon, text };
     set((s) => ({ toasts: [...s.toasts.slice(-3), t] }));
     setTimeout(() => get().dismissToast(t.id), B.TOAST_MS);
   };
@@ -153,19 +160,19 @@ export const useStore = create<Store>((set, get) => {
     for (const e of events) {
       switch (e.kind) {
         case 'arrival':
-          if (e.live) pushToast('🌿', `Something's rustling in the bushes…`);
+          if (e.live) pushToast('icon_eye', `Something's rustling in the bushes…`);
           break;
         case 'sighting':
-          pushToast('👀', 'You just missed a visitor — a new clue was left behind.');
+          pushToast('icon_sparkle', 'You just missed a visitor — a new clue was left behind.');
           break;
         case 'dormant':
-          pushToast('💤', 'A plant has gone dormant. Water restores it fully.');
+          pushToast('icon_sleep', 'A plant has gone dormant. Water restores it fully.');
           break;
         case 'login_reward':
-          pushToast('🌱', `Daily visit — +${e.coins} coins.`);
+          pushToast('stage_sprout', `Daily visit — +${e.coins} coins.`);
           break;
         case 'memento':
-          pushToast('🎖️', `${CREATURE_BY_ID[e.creatureId].name} left you a memento — visit ${B.MEMENTO_AT_VISIT}!`);
+          pushToast('icon_medal', `${CREATURE_BY_ID[e.creatureId].name} left you a memento — visit ${B.MEMENTO_AT_VISIT}!`);
           break;
       }
     }
@@ -176,7 +183,7 @@ export const useStore = create<Store>((set, get) => {
     const before = get().game;
     const r = fn(before);
     if (!r.ok) {
-      if (r.error) pushToast('🚫', r.error);
+      if (r.error) pushToast('icon_block', r.error);
       return false;
     }
     commit(r.state);
@@ -229,7 +236,7 @@ export const useStore = create<Store>((set, get) => {
       );
       if (ok) {
         set({ placement: null });
-        pushToast('🪴', p.kind === 'seed' ? 'Seed planted — water it to wake it up.' : 'Placed.');
+        pushToast('stage_sprout', p.kind === 'seed' ? 'Seed planted — water it to wake it up.' : 'Placed.');
       }
     },
 
@@ -239,7 +246,7 @@ export const useStore = create<Store>((set, get) => {
       const before = g.coins;
       const next = waterPlant(g, plantId, now);
       if (next === g || next.coins === before) {
-        pushToast('🪙', 'Not enough coins to water.');
+        pushToast('icon_coin', 'Not enough coins to water.');
         return;
       }
       commit(next);
@@ -256,11 +263,11 @@ export const useStore = create<Store>((set, get) => {
         }
       }
       commit(g);
-      pushToast('💧', `Watered ${plantIds.length} plants for ${spent} coins.`);
+      pushToast('tag_wet', `Watered ${plantIds.length} plants for ${spent} coins.`);
     },
 
     shelve: (itemId) => {
-      if (act((g) => shelveItem(g, itemId, get().now))) pushToast('🎒', 'Moved to the shelf.');
+      if (act((g) => shelveItem(g, itemId, get().now))) pushToast('icon_bag', 'Moved to the shelf.');
     },
 
     record_: (visitorId) => {
@@ -274,16 +281,16 @@ export const useStore = create<Store>((set, get) => {
     closeRecord: () => set({ record: null }),
 
     buySeed_: (id) => {
-      if (act((g) => buySeed(g, id))) pushToast('🌰', `${PLANT_BY_ID[id].name} seed — planted from the Inventory.`);
+      if (act((g) => buySeed(g, id))) pushToast('stage_seed', `${PLANT_BY_ID[id].name} seed — plant it from the Inventory.`);
     },
     buyObject_: (id) => {
-      if (act((g) => buyObject(g, id))) pushToast('📦', `${OBJECT_BY_ID[id].name} is on your shelf.`);
+      if (act((g) => buyObject(g, id))) pushToast('icon_bag', `${OBJECT_BY_ID[id].name} is on your shelf.`);
     },
     clearOvergrown_: (slotId) => {
-      if (act((g) => clearOvergrown(g, slotId))) pushToast('🌿', 'Bramble cleared! A new spot opens up.');
+      if (act((g) => clearOvergrown(g, slotId))) pushToast('icon_scissors', 'Bramble cleared! A new spot opens up.');
     },
     buyExpansion_: (slotId) => {
-      if (act((g) => buyExpansion(g, slotId))) pushToast('🏞️', 'New ground claimed.');
+      if (act((g) => buyExpansion(g, slotId))) pushToast('icon_leaf', 'New ground claimed.');
     },
 
     completeDaily_: (questId, tier, hash) => {
@@ -292,9 +299,9 @@ export const useStore = create<Store>((set, get) => {
       if (r.ok) {
         commit(r.state);
         bannerForNewPackages(before, r.state);
-        pushToast('✅', `+${r.coins} coins${r.packageTier ? ' — a trader is at the gate!' : ''}`);
+        pushToast('icon_check', `+${r.coins} coins${r.packageTier ? ' — a trader is at the gate!' : ''}`);
       } else if (r.error) {
-        pushToast('🚫', r.error);
+        pushToast('icon_block', r.error);
       }
       return r;
     },
@@ -304,7 +311,7 @@ export const useStore = create<Store>((set, get) => {
       if (r.ok) {
         commit(r.state);
         bannerForNewPackages(before, r.state);
-      } else if (r.error) pushToast('🚫', r.error);
+      } else if (r.error) pushToast('icon_block', r.error);
       return r;
     },
     submitElectricity_: (input) => {
@@ -313,7 +320,7 @@ export const useStore = create<Store>((set, get) => {
       if (r.ok) {
         commit(r.state);
         bannerForNewPackages(before, r.state);
-      } else if (r.error) pushToast('🚫', r.error);
+      } else if (r.error) pushToast('icon_block', r.error);
       return r;
     },
     submitLabel_: (questId, hash) => {
@@ -322,7 +329,7 @@ export const useStore = create<Store>((set, get) => {
       if (r.ok) {
         commit(r.state);
         bannerForNewPackages(before, r.state);
-      } else if (r.error) pushToast('🚫', r.error);
+      } else if (r.error) pushToast('icon_block', r.error);
       return r;
     },
 
@@ -337,29 +344,33 @@ export const useStore = create<Store>((set, get) => {
     },
     closeOpening: () => set({ opening: null }),
     clearTraderBanner: () => set({ traderBanner: null }),
+    setProfile: (patch) => {
+      const g = get().game;
+      commit({ ...g, profile: { ...g.profile, ...patch } });
+    },
 
     toggleDev: () => set((s) => ({ devOpen: !s.devOpen })),
     devSetScale: (scale) => {
       const g = get().game;
       B.setTimeScale(scale);
       commit({ ...g, clock: withScale(g.clock, scale) });
-      pushToast('⏩', `Time ×${scale}`);
+      pushToast('icon_fast', `Time ×${scale}`);
       runCatchUp();
     },
     devAdvanceHours: (h) => {
       const g = get().game;
       commit({ ...g, clock: advanced(g.clock, h * B.HOUR) });
       runCatchUp();
-      pushToast('⏭️', `+${h}h`);
+      pushToast('icon_clock', `+${h}h`);
     },
     devCoins: (n) => commit(dev.devGrantCoins(get().game, n)),
     devSpawn: (creatureId) => {
       commit(dev.devForceSpawn(get().game, creatureId, get().now));
-      pushToast('✨', `${CREATURE_BY_ID[creatureId].name} appears.`);
+      pushToast('icon_sparkle', `${CREATURE_BY_ID[creatureId].name} appears.`);
     },
     devGrow: () => {
       commit(dev.devInstantGrow(get().game, get().now));
-      pushToast('🌳', 'All plants mature.');
+      pushToast('tag_tall', 'All plants mature.');
     },
     devTrader: (tier) => {
       const before = get().game;
@@ -369,17 +380,17 @@ export const useStore = create<Store>((set, get) => {
     },
     devShowcase_: () => {
       commit(dev.devShowcase(get().game, get().now));
-      pushToast('🏡', 'Showcase garden loaded.');
+      pushToast('icon_tree_menu', 'Showcase garden loaded.');
     },
     devAllSeeds_: () => {
       commit(dev.devAllSeeds(get().game));
-      pushToast('🌰', 'One of every seed.');
+      pushToast('stage_seed', 'One of every seed.');
     },
     devReset: () => {
       const fresh = newGame(Date.now(), Math.floor(Math.random() * 2 ** 31));
       commit(fresh);
       set({ panel: null, placement: null, record: null, opening: null, devOpen: false });
-      pushToast('🔄', 'Fresh garden.');
+      pushToast('icon_clock', 'Fresh garden.');
     },
   };
 });

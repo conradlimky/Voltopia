@@ -117,6 +117,8 @@ export interface GameState {
   photoHashes: string[];
   log: LogEvent[];
   expansionsBought: Partial<Record<SlotType, number>>;
+  /** Player profile (scheme §13; layout per mockups). */
+  profile: { name: string; avatar: string; showcase: string[] };
 }
 
 /** Anything a package can contain, resolved (for the reveal screen). */

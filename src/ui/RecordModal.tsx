@@ -4,11 +4,12 @@
 import { FIRST_RECORD_BONUS } from '../config/balance';
 import { COSMETIC_BY_ID, CREATURE_BY_ID, TRADERS } from '../config/content';
 import { useStore } from '../state/store';
+import { Sprite } from './art';
 import { TagChips } from './GardenScene';
 
 const RARITY_STYLE: Record<string, string> = {
   common: 'bg-stone-200 text-stone-700',
-  uncommon: 'bg-leaf/20 text-leaf',
+  uncommon: 'bg-leaf/20 text-leaf-deep',
   rare: 'bg-sky-200 text-sky-700',
   legendary: 'bg-amber-200 text-amber-700',
 };
@@ -23,12 +24,14 @@ export function RecordModal() {
   const entry = game.guide[record.creatureId];
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40" onClick={close}>
+    <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/40 p-5" onClick={close}>
       <div
-        className="w-[26rem] rounded-3xl bg-white p-6 text-center shadow-2xl anim-pop"
+        className="anim-pop w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="text-7xl anim-bob">{creature.emoji}</div>
+        <div className="anim-bob inline-block">
+          <Sprite id={creature.id} size={110} />
+        </div>
         <div className="mt-2 flex items-center justify-center gap-2">
           <h2 className="text-xl font-bold">{creature.name}</h2>
           <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${RARITY_STYLE[creature.rarity]}`}>
@@ -43,15 +46,18 @@ export function RecordModal() {
 
         {record.firstRecord ? (
           <div className="mt-3 rounded-2xl bg-amber-50 p-3 ring-1 ring-amber-200">
-            <div className="font-bold text-amber-700">✨ New Field Guide entry! +🪙{record.bonus}</div>
+            <div className="flex items-center justify-center gap-1.5 font-bold text-amber-700">
+              <Sprite id="icon_sparkle" size={20} /> New Field Guide entry! +{record.bonus} coins
+            </div>
             {record.cosmeticUnlocked && (
-              <div className="mt-1 text-sm text-amber-700">
-                🏆 Trophy unlocked: {COSMETIC_BY_ID[record.cosmeticUnlocked].emoji}{' '}
+              <div className="mt-1 flex items-center justify-center gap-1.5 text-sm text-amber-700">
+                <Sprite id={record.cosmeticUnlocked} size={22} /> Trophy unlocked:{' '}
                 {COSMETIC_BY_ID[record.cosmeticUnlocked].name}
               </div>
             )}
             {record.packageTier && (
-              <div className="mt-1 text-sm text-amber-700">
+              <div className="mt-1 flex items-center justify-center gap-1.5 text-sm text-amber-700">
+                <Sprite id={TRADERS[record.packageTier as keyof typeof TRADERS].art} size={22} />
                 {TRADERS[record.packageTier as keyof typeof TRADERS].name} heard the news — check the gate!
               </div>
             )}
@@ -59,12 +65,16 @@ export function RecordModal() {
         ) : (
           <div className="mt-3 rounded-2xl bg-stone-50 p-3 text-sm ring-1 ring-stone-200">
             Visit #{entry?.visits ?? '?'} — old friends still count.
-            {entry?.mementoEarned && <div className="mt-1">🎖️ Memento earned!</div>}
+            {entry?.mementoEarned && (
+              <div className="mt-1 flex items-center justify-center gap-1">
+                <Sprite id="icon_medal" size={18} /> Memento earned!
+              </div>
+            )}
           </div>
         )}
 
         <button
-          className="mt-4 w-full rounded-xl bg-leaf px-4 py-2.5 font-bold text-white shadow hover:brightness-105"
+          className="bg-leaf mt-4 w-full rounded-xl px-4 py-2.5 font-bold text-white shadow hover:brightness-105"
           onClick={close}
         >
           Lovely.

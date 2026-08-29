@@ -38,6 +38,7 @@ export function newGame(realNow: number, seed: number): GameState {
     photoHashes: [],
     log: [{ at: now, kind: 'info', text: 'Welcome to your garden. Something will notice it soon.' }],
     expansionsBought: {},
+    profile: { name: 'Gardener', avatar: 'sparrow', showcase: [] },
   };
 
   // One mature starter plant so the very first screen already shows life.

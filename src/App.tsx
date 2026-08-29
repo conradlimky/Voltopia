@@ -37,15 +37,19 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [toggleDev, cancelPlacement]);
 
+  // Portrait phone format: the game lives in a phone-sized frame; on wide
+  // screens the sides are bordered out (letterboxed) so it stays portrait.
   return (
-    <div className="relative h-full w-full overflow-hidden">
-      <GardenScene />
-      <HUD />
-      <Panels />
-      <Toasts />
-      <TraderLayer />
-      <RecordModal />
-      <DevPanel />
+    <div className="phone-stage">
+      <div className="phone-frame">
+        <GardenScene />
+        <HUD />
+        <Panels />
+        <Toasts />
+        <TraderLayer />
+        <RecordModal />
+        <DevPanel />
+      </div>
     </div>
   );
 }

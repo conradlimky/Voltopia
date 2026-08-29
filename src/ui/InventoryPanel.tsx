@@ -3,9 +3,10 @@
  * Shelving is the strategy layer: swap builds to hunt specific creatures.
  */
 import { useState } from 'react';
-import { COSMETICS, OBJECT_BY_ID, PLANT_BY_ID, SLOT_DEF_BY_ID, STAGE_EMOJI } from '../config/content';
+import { COSMETICS, OBJECT_BY_ID, PLANT_BY_ID, SLOT_DEF_BY_ID, STAGE_ART } from '../config/content';
 import { canShelve, isDormant, waterCost, wateringUseful } from '../engine/plants';
 import { useStore } from '../state/store';
+import { Sprite } from './art';
 import { TagChips } from './GardenScene';
 import { Card, SectionTitle } from './Panels';
 
@@ -41,7 +42,7 @@ function SeedsTab() {
   const startPlacement = useStore((s) => s.startPlacement);
   const owned = Object.entries(seeds).filter(([, n]) => n > 0);
   if (owned.length === 0) {
-    return <Empty text="No seeds. The 🛍️ Shop sells the basics — the good ones come from trader packages." />;
+    return <Empty text="No seeds. The Shop sells the basics — the good ones come from trader packages." />;
   }
   return (
     <div className="flex flex-col gap-2">
@@ -49,7 +50,12 @@ function SeedsTab() {
         const s = PLANT_BY_ID[speciesId];
         return (
           <Card key={speciesId} className="flex items-center gap-3">
-            <span className="text-3xl">🌰</span>
+            <span className="relative">
+              <Sprite id="stage_seed" size={40} />
+              <span className="absolute -right-1.5 -bottom-1.5 rounded-full bg-white ring-1 ring-stone-200">
+                <Sprite id={s.id} size={22} />
+              </span>
+            </span>
             <div className="flex-1">
               <div className="text-sm font-bold">
                 {s.name} <span className="opacity-50">×{count}</span>
@@ -58,7 +64,7 @@ function SeedsTab() {
               <div className="mt-0.5 text-[10px] uppercase opacity-50">{s.slotTypes.join(' · ').replace(/_/g, "'s ")}</div>
             </div>
             <button
-              className="rounded-xl bg-leaf px-3 py-2 text-sm font-bold text-white shadow hover:brightness-105"
+              className="bg-leaf rounded-xl px-3 py-2 text-sm font-bold text-white shadow hover:brightness-105"
               onClick={() => startPlacement({ kind: 'seed', speciesId })}
             >
               Plant
@@ -89,24 +95,23 @@ function PlantsTab() {
           const s = PLANT_BY_ID[p.speciesId];
           const dormant = isDormant(p, now);
           const gate = canShelve(p, now);
+          const artId = p.stage === 'mature' || p.stage === 'growing' ? s.id : STAGE_ART[p.stage];
           return (
             <Card key={p.id} className="flex items-center gap-3">
-              <span className={`text-3xl ${dormant ? 'emoji-dormant' : ''}`}>
-                {p.stage === 'mature' || p.stage === 'growing' ? s.emoji : STAGE_EMOJI[p.stage]}
-              </span>
+              <Sprite id={artId} size={40} className={dormant ? 'emoji-dormant' : undefined} />
               <div className="flex-1">
                 <div className="text-sm font-bold">{s.name}</div>
                 <div className="text-[11px] opacity-60">
                   {SLOT_DEF_BY_ID[p.location]?.label} · {p.stage}
-                  {dormant ? ' · 💤 dormant' : ''}
+                  {dormant ? ' · dormant' : ''}
                 </div>
               </div>
               <button
-                className="rounded-xl bg-pond px-2.5 py-1.5 text-xs font-bold text-white shadow hover:brightness-105 disabled:opacity-40"
+                className="bg-pond flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-bold text-white shadow hover:brightness-105 disabled:opacity-40"
                 disabled={!wateringUseful(p, now) || game.coins < waterCost(p)}
                 onClick={() => water(p.id)}
               >
-                💧 {waterCost(p)}
+                <Sprite id="tag_wet" size={14} /> {waterCost(p)}
               </button>
               <button
                 className="rounded-xl bg-stone-200 px-2.5 py-1.5 text-xs font-bold hover:bg-stone-300 disabled:opacity-40"
@@ -114,7 +119,7 @@ function PlantsTab() {
                 title={gate.ok ? undefined : gate.reason}
                 onClick={() => shelve(p.id)}
               >
-                🎒
+                <Sprite id="icon_bag" size={16} />
               </button>
             </Card>
           );
@@ -128,13 +133,13 @@ function PlantsTab() {
           const s = PLANT_BY_ID[p.speciesId];
           return (
             <Card key={p.id} className="flex items-center gap-3">
-              <span className="text-3xl">{s.emoji}</span>
+              <Sprite id={s.id} size={40} />
               <div className="flex-1">
                 <div className="text-sm font-bold">{s.name}</div>
                 <TagChips tags={s.tags} />
               </div>
               <button
-                className="rounded-xl bg-leaf px-3 py-2 text-sm font-bold text-white shadow hover:brightness-105"
+                className="bg-leaf rounded-xl px-3 py-2 text-sm font-bold text-white shadow hover:brightness-105"
                 onClick={() => startPlacement({ kind: 'shelf', itemId: p.id, speciesId: p.speciesId, isPlant: true })}
               >
                 Place
@@ -162,13 +167,13 @@ function ObjectsTab() {
           const s = OBJECT_BY_ID[o.speciesId];
           return (
             <Card key={o.id} className="flex items-center gap-3">
-              <span className="text-3xl">{s.emoji}</span>
+              <Sprite id={s.id} size={40} />
               <div className="flex-1">
                 <div className="text-sm font-bold">{s.name}</div>
                 <div className="text-[11px] opacity-60">{SLOT_DEF_BY_ID[o.location]?.label}</div>
               </div>
               <button className="rounded-xl bg-stone-200 px-2.5 py-1.5 text-xs font-bold hover:bg-stone-300" onClick={() => shelve(o.id)}>
-                🎒 Shelve
+                Shelve
               </button>
             </Card>
           );
@@ -180,13 +185,13 @@ function ObjectsTab() {
           const s = OBJECT_BY_ID[o.speciesId];
           return (
             <Card key={o.id} className="flex items-center gap-3">
-              <span className="text-3xl">{s.emoji}</span>
+              <Sprite id={s.id} size={40} />
               <div className="flex-1">
                 <div className="text-sm font-bold">{s.name}</div>
                 <TagChips tags={{ ...s.tags, ...(s.tagsAtNight ?? {}) }} />
               </div>
               <button
-                className="rounded-xl bg-leaf px-3 py-2 text-sm font-bold text-white shadow hover:brightness-105"
+                className="bg-leaf rounded-xl px-3 py-2 text-sm font-bold text-white shadow hover:brightness-105"
                 onClick={() => startPlacement({ kind: 'shelf', itemId: o.id, speciesId: o.speciesId, isPlant: false })}
               >
                 Place
@@ -211,7 +216,7 @@ function CosmeticsTab() {
           const has = owned.includes(c.id);
           return (
             <Card key={c.id} className={`text-center ${has ? '' : 'opacity-45'}`}>
-              <div className={`text-3xl ${has ? '' : 'emoji-silhouette'}`}>{c.emoji}</div>
+              <Sprite id={c.id} size={44} className={has ? undefined : 'emoji-silhouette'} />
               <div className="mt-1 text-xs font-bold">{has ? c.name : '???'}</div>
               <div className="text-[10px] opacity-60">{has ? 'Proof of achievement' : 'Record its creature'}</div>
             </Card>
@@ -224,7 +229,7 @@ function CosmeticsTab() {
           const has = owned.includes(c.id);
           return (
             <Card key={c.id} className={`text-center ${has ? '' : 'opacity-45'}`}>
-              <div className={`text-3xl ${has ? '' : 'emoji-silhouette'}`}>{c.emoji}</div>
+              <Sprite id={c.id} size={44} className={has ? undefined : 'emoji-silhouette'} />
               <div className="mt-1 text-xs font-bold">{has ? c.name : '???'}</div>
             </Card>
           );

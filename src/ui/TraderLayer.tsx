@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import { OPENING_ANIMATION_MS } from '../config/balance';
 import { COSMETIC_BY_ID, OBJECT_BY_ID, PLANT_BY_ID, TRADERS } from '../config/content';
 import { useStore } from '../state/store';
+import { Sprite } from './art';
 
 export function TraderLayer() {
   return (
@@ -32,12 +33,14 @@ function TraderBanner() {
   if (!banner) return null;
   const trader = TRADERS[banner.tier];
   return (
-    <div className="pointer-events-none absolute bottom-28 left-1/2 z-30 -translate-x-1/2">
-      <div className="anim-pop flex items-center gap-3 rounded-2xl bg-white/95 px-5 py-3 shadow-xl ring-2 ring-amber-300">
-        <span className="text-4xl anim-bob">{trader.emoji}</span>
+    <div className="pointer-events-none absolute right-4 bottom-28 left-4 z-30 flex justify-center">
+      <div className="anim-pop flex items-center gap-3 rounded-2xl bg-white/95 px-4 py-3 shadow-xl ring-2 ring-amber-300">
+        <span className="anim-bob">
+          <Sprite id={trader.art} size={52} />
+        </span>
         <div>
           <div className="text-sm font-bold">{trader.name}</div>
-          <div className="max-w-xs text-xs opacity-75">{trader.arrival}</div>
+          <div className="max-w-60 text-xs opacity-75">{trader.arrival}</div>
           <div className="text-xs font-bold text-amber-600">A package waits at the gate →</div>
         </div>
       </div>
@@ -83,58 +86,63 @@ function Ceremony() {
     switch (loot.kind) {
       case 'seed': {
         const s = PLANT_BY_ID[loot.id!];
-        return { emoji: '🌰', title: `${s.name} seed`, sub: `${loot.rarity} plant — grow it in the garden`, big: s.emoji };
+        return { art: s.id, badge: 'stage_seed', title: `${s.name} seed`, sub: `${loot.rarity} plant — grow it in the garden` };
       }
       case 'coins':
-        return { emoji: '🪙', title: `${loot.amount} coins`, sub: 'Straight into the watering fund', big: '🪙' };
+        return { art: 'icon_coin', title: `${loot.amount} coins`, sub: 'Straight into the watering fund' };
       case 'object': {
         const o = OBJECT_BY_ID[loot.id!];
-        return { emoji: o.emoji, title: o.name, sub: 'On your shelf — place it from the Inventory', big: o.emoji };
+        return { art: o.id, title: o.name, sub: 'On your shelf — place it from the Inventory' };
       }
       case 'cosmetic': {
         const c = COSMETIC_BY_ID[loot.id!];
-        return { emoji: c.emoji, title: c.name, sub: 'Decor for your profile shelf', big: c.emoji };
+        return { art: c.id, title: c.name, sub: 'Decor for your profile shelf' };
       }
     }
   })();
 
   return (
     <div
-      className={`fixed inset-0 z-40 flex items-center justify-center transition-colors duration-700 ${
-        wizard ? 'bg-[#0b1d3a]/85' : epic ? 'bg-black/60' : 'bg-black/40'
+      className={`absolute inset-0 z-40 flex items-center justify-center transition-colors duration-700 ${
+        wizard ? 'bg-[#101b33]/90' : epic ? 'bg-black/60' : 'bg-black/40'
       }`}
       onClick={phase === 'reveal' ? close : undefined}
     >
       {/* wizard light beam */}
       {wizard && phase !== 'arrive' && (
         <div
-          className="pointer-events-none absolute top-0 left-1/2 h-full w-40 -translate-x-1/2 bg-gradient-to-b from-amber-200/70 to-transparent"
+          className="pointer-events-none absolute top-0 left-1/2 h-full w-36 -translate-x-1/2 bg-gradient-to-b from-amber-200/70 to-transparent"
           style={{ animation: 'beam 1.2s ease-out both', transformOrigin: 'top' }}
         />
       )}
-      <div className="relative text-center" onClick={(e) => e.stopPropagation()}>
-        <div className="mb-3 text-sm font-bold text-white/85">
-          {trader.emoji} {trader.name}
+      <div className="relative px-6 text-center" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-3 flex items-center justify-center gap-2 text-sm font-bold text-white/90">
+          <Sprite id={trader.art} size={34} /> {trader.name}
         </div>
 
         {phase !== 'reveal' ? (
-          <div
-            className={`inline-block text-[7rem] ${phase === 'arrive' ? 'anim-drop' : 'anim-shake'} ${epic ? 'anim-glow' : ''}`}
-          >
-            {trader.packageEmoji}
+          <div className={`inline-block ${phase === 'arrive' ? 'anim-drop' : 'anim-shake'} ${epic ? 'anim-glow' : ''}`}>
+            <Sprite id={trader.packageArt} size={150} />
           </div>
         ) : (
-          <div className="anim-pop w-80 rounded-3xl bg-white p-6 shadow-2xl">
-            <div className={`text-7xl ${loot.rarity === 'legendary' ? 'anim-glow' : ''}`}>{lootCard.big}</div>
+          <div className="anim-pop w-72 rounded-3xl bg-white p-6 shadow-2xl">
+            <div className={`relative inline-block ${loot.rarity === 'legendary' ? 'anim-glow' : ''}`}>
+              <Sprite id={lootCard.art} size={100} />
+              {'badge' in lootCard && lootCard.badge && (
+                <span className="absolute -right-2 -bottom-1 rounded-full bg-white p-0.5 ring-1 ring-stone-200">
+                  <Sprite id={lootCard.badge} size={30} />
+                </span>
+              )}
+            </div>
             <div className="mt-2 text-lg font-bold">{lootCard.title}</div>
             <div className="text-sm opacity-70">{lootCard.sub}</div>
             {loot.rarity === 'legendary' && (
               <div className="mt-2 rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-700 ring-1 ring-amber-200">
-                ✨ A month of behaviour, visible in your garden.
+                A month of behaviour, visible in your garden.
               </div>
             )}
             <button
-              className="mt-4 w-full rounded-xl bg-leaf px-4 py-2.5 font-bold text-white shadow hover:brightness-105"
+              className="bg-leaf mt-4 w-full rounded-xl px-4 py-2.5 font-bold text-white shadow hover:brightness-105"
               onClick={close}
             >
               Take it

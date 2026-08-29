@@ -12,6 +12,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PAIRED_CAPTURE } from '../config/balance';
+import { Sprite } from '../ui/art';
 import { correlation, dHash, toGrey } from './verification';
 
 export interface CaptureResult {
@@ -125,10 +126,12 @@ export function CameraCapture({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
-      <div className="w-[26rem] rounded-3xl bg-white p-5 shadow-2xl anim-pop">
+    <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+      <div className="anim-pop w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl">
         <div className="flex items-center justify-between">
-          <h2 className="font-bold">📷 {title}</h2>
+          <h2 className="flex items-center gap-2 font-bold">
+            <Sprite id="icon_camera" size={24} /> {title}
+          </h2>
           <button className="rounded-full bg-stone-200 px-3 py-1 text-sm font-bold hover:bg-stone-300" onClick={() => onDone(null)}>
             ✕
           </button>
@@ -166,10 +169,11 @@ export function CameraCapture({
               </p>
             )}
             <button
-              className="mt-3 w-full rounded-xl bg-pond px-4 py-2.5 font-bold text-white shadow hover:brightness-105"
+              className="bg-pond mt-3 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-bold text-white shadow hover:brightness-105"
               onClick={capture}
             >
-              {mode === 'paired' && first ? '📷 Second shot' : '📷 Capture'}
+              <Sprite id="icon_camera" size={20} />
+              {mode === 'paired' && first ? 'Second shot' : 'Capture'}
             </button>
           </>
         )}

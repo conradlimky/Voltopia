@@ -5,11 +5,12 @@
  */
 import { useState } from 'react';
 import { MEMENTO_AT_VISIT, RARITIES } from '../config/balance';
-import { CREATURES, PLANTS, STAGE_EMOJI } from '../config/content';
+import { CREATURES, PLANTS, STAGE_ART } from '../config/content';
 import { clueLines } from '../engine/catchup';
 import { guideCompletion } from '../engine/guide';
 import { isDormant } from '../engine/plants';
 import { useStore } from '../state/store';
+import { Sprite } from './art';
 import { TagChips } from './GardenScene';
 import { Card, SectionTitle } from './Panels';
 
@@ -64,7 +65,7 @@ function Bestiary() {
               if (state === 'unknown') {
                 return (
                   <Card key={c.id} className="border-2 border-dashed border-stone-200 bg-white/40 text-center shadow-none">
-                    <div className="text-4xl opacity-30">❔</div>
+                    <div className="text-3xl font-bold opacity-25">?</div>
                     <div className="mt-1 text-xs font-bold opacity-40">Unknown</div>
                   </Card>
                 );
@@ -73,7 +74,7 @@ function Bestiary() {
                 const clues = clueLines(c).slice(0, entry!.cluesRevealed);
                 return (
                   <Card key={c.id} className="text-center">
-                    <div className="emoji-silhouette text-4xl">{c.emoji}</div>
+                    <Sprite id={c.id} size={48} className="emoji-silhouette" />
                     <div className="mt-1 text-xs font-bold opacity-70">Sighted ×{entry!.sightings}</div>
                     <ul className="mt-1 text-left text-[10px] leading-4 opacity-70">
                       {clues.map((cl) => (
@@ -85,7 +86,7 @@ function Bestiary() {
               }
               return (
                 <Card key={c.id} className="text-center">
-                  <div className="text-4xl">{c.emoji}</div>
+                  <Sprite id={c.id} size={48} />
                   <div className="mt-1 text-xs font-bold">{c.name}</div>
                   <div className="text-[10px] opacity-50">Recorded by {c.recordedBy}% of gardeners</div>
                   <div className="mt-1 flex justify-center">
@@ -93,12 +94,15 @@ function Bestiary() {
                   </div>
                   <div className="mt-1 text-[10px] opacity-60">
                     First seen {new Date(entry!.recordedAt!).toLocaleDateString()} · visits {entry!.visits}
-                    {entry!.mementoEarned && ' · 🎖️'}
                   </div>
-                  {!entry!.mementoEarned && entry!.visits > 1 && (
-                    <div className="text-[10px] opacity-40">
-                      Memento at visit {MEMENTO_AT_VISIT}
+                  {entry!.mementoEarned ? (
+                    <div className="mt-0.5 flex items-center justify-center gap-1 text-[10px] font-bold text-amber-600">
+                      <Sprite id="icon_medal" size={13} /> Memento
                     </div>
+                  ) : (
+                    entry!.visits > 1 && (
+                      <div className="text-[10px] opacity-40">Memento at visit {MEMENTO_AT_VISIT}</div>
+                    )
                   )}
                 </Card>
               );
@@ -126,18 +130,27 @@ function Herbarium() {
           const known = instances.length > 0 || seedCount > 0;
           return (
             <Card key={p.id} className={`flex items-center gap-3 ${known ? '' : 'opacity-45'}`}>
-              <span className={`text-3xl ${grown ? '' : known ? 'opacity-70' : 'emoji-silhouette'}`}>{p.emoji}</span>
+              <Sprite id={p.id} size={40} className={grown ? undefined : known ? 'opacity-70' : 'emoji-silhouette'} />
               <div className="flex-1">
                 <div className="text-sm font-bold">{known ? p.name : '???'}</div>
                 {known && (
                   <>
                     <TagChips tags={p.tags} />
-                    <div className="mt-0.5 text-[10px] opacity-60">
-                      {seedCount > 0 && `${seedCount} seed${seedCount === 1 ? '' : 's'} · `}
+                    <div className="mt-1 flex items-center gap-1 text-[10px] opacity-70">
+                      {seedCount > 0 && (
+                        <span className="mr-1">
+                          {seedCount} seed{seedCount === 1 ? '' : 's'}
+                        </span>
+                      )}
                       {instances.length > 0
-                        ? instances
-                            .map((i) => `${i.stage === 'mature' || i.stage === 'growing' ? p.emoji : STAGE_EMOJI[i.stage]}${isDormant(i, now) ? '💤' : ''}`)
-                            .join(' ')
+                        ? instances.map((i) => (
+                            <span key={i.id} className={isDormant(i, now) ? 'emoji-dormant' : undefined}>
+                              <Sprite
+                                id={i.stage === 'mature' || i.stage === 'growing' ? p.id : STAGE_ART[i.stage]}
+                                size={i.stage === 'mature' ? 22 : 17}
+                              />
+                            </span>
+                          ))
                         : 'none growing'}
                     </div>
                   </>
@@ -161,7 +174,7 @@ function HealthSummary() {
   return (
     <Card className="flex justify-around text-center">
       <div>
-        <div className="text-lg font-bold text-leaf">{placed.length - dormant}</div>
+        <div className="text-leaf text-lg font-bold">{placed.length - dormant}</div>
         <div className="text-[10px] uppercase opacity-60">Healthy</div>
       </div>
       <div>
